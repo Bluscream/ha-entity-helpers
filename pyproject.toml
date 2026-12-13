@@ -1,7 +1,7 @@
 [project]
-name = "ha-entity-failover"
+name = "ha-entity-helpers"
 version = "0.1.0"
-description = "Home Assistant helper: one entity backed by several, tried in order"
+description = "Home Assistant helper: failover entities, difference sensors and attribute sensors"
 license = "MIT"
 requires-python = ">=3.14"
 

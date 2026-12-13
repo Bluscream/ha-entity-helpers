@@ -10,12 +10,12 @@ from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE
 from homeassistant.core import State
 from homeassistant.helpers import entity_registry as er
 
-from custom_components.entity_failover.const import (
+from custom_components.entity_helpers.const import (
     CONF_COMMAND_TIMEOUT,
     CONF_VERIFY_TIMEOUT,
     DOMAIN,
 )
-from custom_components.entity_failover.entity import is_on
+from custom_components.entity_helpers.entity import is_on
 
 from .conftest import SyntheticSwitch, add
 from .test_failover import call, create

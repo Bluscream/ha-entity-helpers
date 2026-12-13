@@ -1,13 +1,13 @@
 <p align="center">
-  <img src="docs/banner.png" alt="Entity Failover: one entity, several ways to reach the device" width="100%">
+  <img src="docs/banner.png" alt="Entity Helpers: entities made from other entities" width="100%">
 </p>
 
 <p align="center">
   <a href="https://hacs.xyz/docs/faq/custom_repositories/"><img src="https://img.shields.io/badge/Marketplace-custom%20repository-41BDF5?logo=homeassistantcommunitystore&logoColor=white" alt="Marketplace custom repository"></a>
-  <a href="https://github.com/Bluscream/ha-entity-failover/releases"><img src="https://img.shields.io/github/v/release/Bluscream/ha-entity-failover?include_prereleases&sort=semver" alt="Release"></a>
+  <a href="https://github.com/Bluscream/ha-entity-helpers/releases"><img src="https://img.shields.io/github/v/release/Bluscream/ha-entity-helpers?include_prereleases&sort=semver" alt="Release"></a>
   <img src="https://img.shields.io/badge/Home%20Assistant-2026.12%2B-18BCF2?logo=homeassistant&logoColor=white" alt="Home Assistant 2026.12 or newer">
   <img src="https://img.shields.io/badge/python-3.14-3776AB?logo=python&logoColor=white" alt="Python 3.14">
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/Bluscream/ha-entity-failover" alt="License MIT"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/Bluscream/ha-entity-helpers" alt="License MIT"></a>
   <br>
   <img src="https://img.shields.io/badge/type-helper-c2410c" alt="Helper">
   <img src="https://img.shields.io/badge/IoT%20class-calculated-2ea44f" alt="Calculated">
@@ -15,11 +15,26 @@
   <img src="https://img.shields.io/badge/types-mypy%20strict-2A6DB2" alt="mypy strict">
 </p>
 
-# <img src="custom_components/entity_failover/brand/icon.png" alt="" width="40" align="top"> Entity Failover
+# <img src="custom_components/entity_helpers/brand/icon.png" alt="" width="40" align="top"> Entity Helpers
 
-A Home Assistant helper that puts **one entity in front of several ways to reach the same
-device**, tried in order. Your dashboards and automations use the one entity; when the first
-route fails, the next one is used, and you see which one is active.
+Home Assistant helpers that make **entities out of other entities**, set up in the UI without
+templates:
+
+| Helper | What it makes |
+| :--- | :--- |
+| [Failover entity](#failover-entity) | One light, switch or thermostat in front of several ways to reach the same device, tried in order. |
+| [Difference sensor](#difference-sensor) | One sensor minus another, such as room minus outdoor temperature. |
+| [Attribute sensor](#attribute-sensor) | One attribute of an entity as a sensor of its own, such as a thermostat's current temperature. |
+
+> [!NOTE]
+> This integration was called **Entity Failover** up to version 0.4. See
+> [Moving from Entity Failover](#moving-from-entity-failover).
+
+## Failover entity
+
+Puts **one entity in front of several ways to reach the same device**, tried in order. Your
+dashboards and automations use the one entity; when the first route fails, the next one is
+used, and you see which one is active.
 
 ```mermaid
 flowchart LR
@@ -29,7 +44,7 @@ flowchart LR
     F -. "3: both fail, on/off only" .-> S["Socket it is plugged into"]
 ```
 
-## What it is for
+### What it is for
 
 | Failover entity | Sources, in order |
 | :--- | :--- |
@@ -40,7 +55,7 @@ flowchart LR
 | A TV or radio, falling back to cutting or restoring its power | `media_player.tv` → `switch.tv_socket` |
 | A thermostat in a local and a cloud integration | `climate.office_lan` → `climate.office_cloud` |
 
-## How it works
+### How it works
 
 **State.** The entity shows the first source that is not unavailable or unknown. The
 `active_entity_id` attribute names it; `sources` lists them all in order.
@@ -106,19 +121,10 @@ timeout, and the next source is tried.
 > and window sensors, and calibrates them. Failover thermostats still work here; the setup
 > points to Better Thermostat before creating one.
 
-## Installation
-
-Requires **Home Assistant 2026.12.0** or newer.
-
-1. Add this repository as a custom repository in the Marketplace (category: integration),
-   install **Entity Failover** and restart Home Assistant.
-2. Go to **Settings → Devices & services → Add integration → Entity Failover**, give it a
-   name and choose the sources in the order they should be tried.
-
 Sources of the entity's own type (the lights of a failover light, say) must be available
 during setup, so their shared controls can be read; on/off sources may be offline.
 
-## Options
+### Options
 
 | Option | Default | What it does |
 | :--- | :--- | :--- |
@@ -130,6 +136,68 @@ during setup, so their shared controls can be read; on/off sources may be offlin
 
 **Configure** on the integration entry changes the sources, their order and the timeouts.
 **Reconfigure** in the entry's menu changes only the sources.
+
+## Difference sensor
+
+Shows the **first sensor minus the second**, for example how much warmer a room is than the
+spot by its door, or indoor than outdoor.
+
+- **Units.** The result is in the first sensor's unit. When the second uses another unit of
+  the same kind (°F against °C, W against kW), it is converted first; units that cannot be
+  converted are refused during setup.
+- **Device class.** The first sensor's, except that two temperatures give a
+  *temperature difference* (`temperature_delta`), which converts correctly between °C and °F.
+  The state class is *measurement*, so the sensor gets statistics and graphs.
+- **Unavailable sources.** While either sensor is unavailable, unknown or not a number, the
+  difference is unavailable too, instead of counting the missing one as 0.
+- **Options.** *Always positive* shows the size of the difference without its sign;
+  *decimal places* rounds it.
+
+Sensors, numbers and input numbers can be used. The sensor appears on the first sensor's
+device. **Configure** changes both sensors and the options.
+
+## Attribute sensor
+
+Shows **one attribute of an entity as a sensor of its own**, so it can be graphed, used in a
+[combine](https://www.home-assistant.io/integrations/min_max/) or group helper, or compared in
+a difference sensor. Setup first asks for the entity, then lists its attributes.
+
+- **Unit, device class and state class** can be set. Leave all three empty and they are filled
+  in for well-known attributes: a thermostat's or weather entity's temperatures, humidity,
+  battery level, pressure, wind speed.
+- **Numbers and text.** With a unit, device class or state class set, the sensor is numeric and
+  values that are not numbers show as unknown. Without them, any value is shown as text (lists
+  joined with commas, cut at 255 characters).
+- **Unavailable sources.** While the entity is unavailable or lacks the attribute, the sensor is
+  unavailable.
+
+The sensor appears on the entity's device. **Configure** changes the attribute and how it is
+shown.
+
+## Installation
+
+Requires **Home Assistant 2026.12.0** or newer.
+
+1. Add this repository as a custom repository in the Marketplace (category: integration),
+   install **Entity Helpers** and restart Home Assistant.
+2. Go to **Settings → Devices & services → Add integration → Entity Helpers** and choose the
+   helper to create.
+
+## Moving from Entity Failover
+
+Version 0.5 renamed the integration from Entity Failover (`entity_failover`) to Entity Helpers
+(`entity_helpers`). Home Assistant treats a renamed integration as a new one, so the failover
+entities have to be moved once:
+
+1. Install Entity Helpers next to Entity Failover and restart Home Assistant.
+2. **Add integration → Entity Helpers → Move the entities made with Entity Failover.** Each
+   failover entity is recreated here and the old one removed. It keeps its entity ID, name,
+   icon, area, aliases and labels, and its device keeps its area, name and labels, so
+   automations, scripts and dashboards keep working. Sources, power switch and timeouts carry
+   over.
+3. Uninstall Entity Failover and restart.
+
+Entity history recorded under the old integration stays with the entity ID.
 
 ## Development
 
@@ -143,7 +211,7 @@ PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python -m pytest -p asyncio
 ```
 
 The icon, logos and banner are drawn as SVG in `docs/`; Home Assistant reads the PNGs from
-`custom_components/entity_failover/brand/`. Re-render them with `resvg` on the PATH:
+`custom_components/entity_helpers/brand/`. Re-render them with `resvg` on the PATH:
 
 ```bash
 python scripts/render_brand.py

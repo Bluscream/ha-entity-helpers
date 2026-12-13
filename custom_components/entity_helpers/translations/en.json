@@ -2,6 +2,15 @@
   "config": {
     "step": {
       "user": {
+        "title": "Create an entity helper",
+        "menu_options": {
+          "failover": "Failover entity: one entity over several ways to reach a device",
+          "difference": "Difference sensor: one sensor minus another",
+          "attribute": "Attribute sensor: an attribute of an entity as a sensor",
+          "import_legacy": "Move the entities made with Entity Failover"
+        }
+      },
+      "failover": {
         "title": "Create a failover entity",
         "description": "Choose the entities that control the same device, in the order they should be tried. The first one decides the type: a light, a switch or a thermostat. A light or switch can end with an on/off-only source, such as the socket the device is plugged into.",
         "data": {
@@ -16,6 +25,46 @@
       "thermostat": {
         "title": "Consider Better Thermostat",
         "description": "Thermostats work here, but we recommend [Better Thermostat]({better_thermostat}) for them. It controls one or more thermostats of a room together with an external temperature sensor and window sensors, and calibrates them.\n\nSubmit to create the failover thermostat anyway."
+      },
+      "difference": {
+        "title": "Create a difference sensor",
+        "description": "Shows the first sensor minus the second, in the first one's unit. The second is converted when its unit differs (°F to °C, for example). The sensor is unavailable while either one is.",
+        "data": {
+          "name": "Name",
+          "minuend": "Sensor",
+          "subtrahend": "Minus sensor",
+          "absolute": "Always positive",
+          "precision": "Decimal places (optional)"
+        },
+        "data_description": {
+          "absolute": "Show the size of the difference without its sign.",
+          "precision": "Round the difference to this many decimal places."
+        }
+      },
+      "attribute": {
+        "title": "Create an attribute sensor",
+        "description": "Choose the entity whose attribute the sensor shows; the attribute comes next.",
+        "data": {
+          "name": "Name",
+          "source": "Entity"
+        }
+      },
+      "attribute_details": {
+        "title": "Choose the attribute",
+        "description": "The sensor is unavailable while the entity is or while it lacks the attribute. Leave unit, device class and state class empty to have them filled in for well-known attributes such as a thermostat's current temperature.",
+        "data": {
+          "attribute": "Attribute",
+          "unit_of_measurement": "Unit (optional)",
+          "device_class": "Device class (optional)",
+          "state_class": "State class (optional)"
+        },
+        "data_description": {
+          "state_class": "Choose Measurement for values that should get long-term statistics and graphs."
+        }
+      },
+      "import_legacy": {
+        "title": "Move from Entity Failover",
+        "description": "Entity Failover is now Entity Helpers. This recreates its entities here and removes the old ones; each keeps its entity ID, name, area, icon, aliases and labels, so automations, scripts and dashboards keep working.\n\nTo move: {entities}\n\nAfterwards, uninstall Entity Failover."
       },
       "reconfigure": {
         "title": "Change the sources",
@@ -43,10 +92,17 @@
       "disabled_source": "One of the sources is disabled; enable it or choose another.",
       "empty_name": "Enter a name.",
       "power_invalid": "The power switch must be an existing switch, input boolean or light, and not a failover entity.",
-      "power_is_source": "The power switch cannot also be one of the sources."
+      "power_is_source": "The power switch cannot also be one of the sources.",
+      "missing_entity": "Choose an existing entity.",
+      "same_sensor": "Choose two different sensors.",
+      "incompatible_units": "The two sensors' units cannot be converted into each other.",
+      "missing_attribute": "The entity does not have this attribute.",
+      "invalid_unit": "Enum, date and timestamp sensors cannot have a unit or state class."
     },
     "abort": {
-      "reconfigure_successful": "The sources were changed."
+      "reconfigure_successful": "The sources were changed.",
+      "use_configure": "Change this sensor with Configure.",
+      "legacy_imported": "Moved: {moved}. You can now uninstall Entity Failover."
     }
   },
   "options": {
@@ -63,7 +119,12 @@
       "no_native_source": "Keep at least one source of the entity's own type (a light for a light, a thermostat for a thermostat).",
       "disabled_source": "One of the sources is disabled; enable it or choose another.",
       "power_invalid": "The power switch must be an existing switch, input boolean or light, and not a failover entity.",
-      "power_is_source": "The power switch cannot also be one of the sources."
+      "power_is_source": "The power switch cannot also be one of the sources.",
+      "missing_entity": "Choose an existing entity.",
+      "same_sensor": "Choose two different sensors.",
+      "incompatible_units": "The two sensors' units cannot be converted into each other.",
+      "missing_attribute": "The entity does not have this attribute.",
+      "invalid_unit": "Enum, date and timestamp sensors cannot have a unit or state class."
     },
     "step": {
       "init": {
@@ -81,6 +142,40 @@
           "power_switch": "A relay or socket in front of the device. While no source is reachable and it is off, the device shows as off; turning on switches it on first, waits for a source to come up and then sends the command there. It is also the last resort for turning off.",
           "power_on_timeout": "After switching the power switch on, how long the device gets to boot and become reachable before the command is given up (the device then stays on without the requested settings)."
         }
+      },
+      "difference": {
+        "data": {
+          "minuend": "Sensor",
+          "subtrahend": "Minus sensor",
+          "absolute": "Always positive",
+          "precision": "Decimal places (optional)"
+        },
+        "data_description": {
+          "absolute": "Show the size of the difference without its sign.",
+          "precision": "Round the difference to this many decimal places."
+        }
+      },
+      "attribute": {
+        "description": "Leave unit, device class and state class empty to have them filled in for well-known attributes.",
+        "data": {
+          "attribute": "Attribute",
+          "unit_of_measurement": "Unit (optional)",
+          "device_class": "Device class (optional)",
+          "state_class": "State class (optional)"
+        },
+        "data_description": {
+          "state_class": "Choose Measurement for values that should get long-term statistics and graphs."
+        }
+      }
+    }
+  },
+  "selector": {
+    "state_class": {
+      "options": {
+        "measurement": "Measurement",
+        "measurement_angle": "Measurement (angle)",
+        "total": "Total",
+        "total_increasing": "Total, increasing"
       }
     }
   },

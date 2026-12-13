@@ -9,7 +9,7 @@ import pytest
 from homeassistant.components.light import ColorMode
 from homeassistant.const import STATE_OFF, STATE_ON
 
-from custom_components.entity_failover.const import (
+from custom_components.entity_helpers.const import (
     CONF_COMMAND_TIMEOUT,
     CONF_POWER,
     CONF_POWER_ON_TIMEOUT,
@@ -17,7 +17,7 @@ from custom_components.entity_failover.const import (
     DOMAIN,
 )
 
-from .conftest import SyntheticLight, SyntheticSwitch, add
+from .conftest import SyntheticLight, SyntheticSwitch, add, start_flow
 from .test_failover import call
 
 if TYPE_CHECKING:
@@ -56,7 +56,7 @@ async def create(
     hass: HomeAssistant, name: str, sources: list[str], power: str | None
 ) -> dict[str, Any]:
     """Run the setup flow with a power switch."""
-    flow = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    flow = await start_flow(hass, "failover")
     data: dict[str, Any] = {"name": name, "sources": sources}
     if power:
         data[CONF_POWER] = power

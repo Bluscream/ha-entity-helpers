@@ -10,13 +10,13 @@ from homeassistant.components.light import ColorMode
 from homeassistant.const import STATE_ON, STATE_UNAVAILABLE
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
-from custom_components.entity_failover.const import (
+from custom_components.entity_helpers.const import (
     CONF_COMMAND_TIMEOUT,
     CONF_VERIFY_TIMEOUT,
     DOMAIN,
 )
 
-from .conftest import SyntheticClimate, SyntheticLight, SyntheticSwitch, add
+from .conftest import SyntheticClimate, SyntheticLight, SyntheticSwitch, add, start_flow
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -27,7 +27,7 @@ COLOR = (ColorMode.HS, ColorMode.COLOR_TEMP)
 
 async def create(hass: HomeAssistant, name: str, *sources: str) -> dict[str, Any]:
     """Run the setup flow; return its result."""
-    flow = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    flow = await start_flow(hass, "failover")
     result = await hass.config_entries.flow.async_configure(
         flow["flow_id"], {"name": name, "sources": list(sources)}
     )

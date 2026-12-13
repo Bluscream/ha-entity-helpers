@@ -1,0 +1,11 @@
+{
+  "domain": "entity_helpers",
+  "name": "Entity Helpers",
+  "codeowners": ["@Bluscream"],
+  "config_flow": true,
+  "documentation": "https://github.com/Bluscream/ha-entity-helpers",
+  "integration_type": "helper",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/Bluscream/ha-entity-helpers/issues",
+  "version": "0.5.0"
+}

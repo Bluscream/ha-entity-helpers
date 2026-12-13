@@ -16,7 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
 SOURCES = DOCS / "brand"
-BRAND = ROOT / "custom_components" / "entity_failover" / "brand"
+BRAND = ROOT / "custom_components" / "entity_helpers" / "brand"
 
 # (source svg, output file, resvg size flag, size)
 RENDERS = (

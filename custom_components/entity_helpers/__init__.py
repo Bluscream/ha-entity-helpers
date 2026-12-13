@@ -1,27 +1,60 @@
-"""Entity Failover: one entity backed by several, tried in order.
+"""Entity Helpers: entities made from other entities.
 
 A failover entity shows the first of its sources that is available, and
 sends each command to the first source that carries it out. A light can end
 with the socket it is plugged into, a Wi-Fi bulb can fall back to its
 Bluetooth twin.
+
+A difference sensor shows one sensor minus another; an attribute sensor
+shows one attribute of another entity as a sensor of its own.
 """
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from homeassistant.const import Platform
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
-from .const import CONF_PLATFORM, CONF_POWER, CONF_SOURCES, DOMAIN
+from .const import CONF_HELPER, CONF_PLATFORM, CONF_POWER, CONF_SOURCES, DOMAIN, HELPER_FAILOVER
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
 
 
+def _platform(entry: ConfigEntry) -> str:
+    """Return the entity type the entry sets up."""
+    if entry.data.get(CONF_HELPER, HELPER_FAILOVER) == HELPER_FAILOVER:
+        platform: str = entry.data[CONF_PLATFORM]
+        return platform
+    return Platform.SENSOR
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Create the entry's device and set up its entity."""
+    """Set up the entry's entity, and for a failover entity its device."""
+    if entry.data.get(CONF_HELPER, HELPER_FAILOVER) == HELPER_FAILOVER:
+        _setup_failover_device(hass, entry)
+    await hass.config_entries.async_forward_entry_setups(entry, [_platform(entry)])
+    loaded = (dict(entry.data), dict(entry.options))
+
+    async def _async_entry_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
+        # New settings need a reload; a rename only renames the device.
+        if (dict(entry.data), dict(entry.options)) != loaded:
+            hass.config_entries.async_schedule_reload(entry.entry_id)
+            return
+        if _platform(entry) == Platform.SENSOR:
+            hass.config_entries.async_schedule_reload(entry.entry_id)
+            return
+        _rename_device(hass, entry)
+
+    entry.async_on_unload(entry.add_update_listener(_async_entry_updated))
+    return True
+
+
+def _setup_failover_device(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Create the failover entity's device, linked to its sources' devices."""
     devices = dr.async_get(hass)
     identifier = (DOMAIN, entry.entry_id)
     is_new = devices.async_get_device_by_identifier(identifier, entry.entry_id) is None
@@ -29,7 +62,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         config_entry_id=entry.entry_id,
         identifiers={identifier},
         name=entry.title,
-        manufacturer="Entity Failover",
+        manufacturer="Entity Helpers",
         model=f"Failover {entry.data[CONF_PLATFORM]}",
     )
     # Start in the first source's area; afterwards the area is the user's to change.
@@ -44,18 +77,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         devices.async_update_device(
             device.id, new_connections=connections, new_identifiers=identifiers
         )
-    await hass.config_entries.async_forward_entry_setups(entry, [entry.data[CONF_PLATFORM]])
-    loaded = (dict(entry.data), dict(entry.options))
-
-    async def _async_entry_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
-        # New sources or timeouts need a reload; a rename only renames the device.
-        if (dict(entry.data), dict(entry.options)) != loaded:
-            hass.config_entries.async_schedule_reload(entry.entry_id)
-            return
-        _rename_device(hass, entry)
-
-    entry.async_on_unload(entry.add_update_listener(_async_entry_updated))
-    return True
 
 
 def _rename_device(hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -103,4 +124,4 @@ def _first_source_area(hass: HomeAssistant, entry: ConfigEntry) -> str | None:
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload the entity and its state subscriptions."""
-    return await hass.config_entries.async_unload_platforms(entry, [entry.data[CONF_PLATFORM]])
+    return await hass.config_entries.async_unload_platforms(entry, [_platform(entry)])

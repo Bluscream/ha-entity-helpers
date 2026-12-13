@@ -1,1 +1,1 @@
-"""Tests for Entity Failover."""
+"""Tests for Entity Helpers."""

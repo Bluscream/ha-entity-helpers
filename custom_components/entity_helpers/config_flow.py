@@ -1,4 +1,4 @@
-"""Set up a failover entity from an ordered list of sources."""
+"""Set up a failover entity, a difference sensor or an attribute sensor."""
 
 from __future__ import annotations
 
@@ -19,24 +19,35 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 from homeassistant.util.unit_conversion import TemperatureConverter
 
+from . import sensor_flow
 from .capabilities import climate_capabilities, light_capabilities
 from .const import (
+    CONF_ATTRIBUTE,
     CONF_CAPABILITIES,
     CONF_COMMAND_TIMEOUT,
+    CONF_HELPER,
+    CONF_MINUEND,
     CONF_PLATFORM,
     CONF_POWER,
     CONF_POWER_ON_TIMEOUT,
+    CONF_SOURCE,
     CONF_SOURCES,
+    CONF_SUBTRAHEND,
     CONF_VERIFY_TIMEOUT,
     DEFAULT_COMMAND_TIMEOUT,
     DEFAULT_POWER_ON_TIMEOUT,
     DEFAULT_VERIFY_TIMEOUT,
     DOMAIN,
+    HELPER_ATTRIBUTE,
+    HELPER_DIFFERENCE,
+    HELPER_FAILOVER,
     ON_OFF_DOMAINS,
     PLATFORMS,
     POWER_DOMAINS,
     SOURCE_DOMAINS,
 )
+from .migrate import async_migrate, legacy_entries
+from .sensor import resolve
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -107,9 +118,10 @@ def build_data(
     for entry in hass.config_entries.async_entries(DOMAIN):
         if entry.entry_id == exclude_entry:
             edited = entry
-        elif entry.data[CONF_SOURCES] == references:
+        elif entry.data.get(CONF_SOURCES) == references:
             raise SourceError(_ALREADY_CONFIGURED)
     data: dict[str, Any] = {
+        CONF_HELPER: HELPER_FAILOVER,
         CONF_SOURCES: references,
         CONF_PLATFORM: platform,
         CONF_CAPABILITIES: _capabilities_or_known(hass, platform, sources, edited),
@@ -224,8 +236,14 @@ def _sources_selector() -> selector.EntitySelector:
     )
 
 
-class EntityFailoverConfigFlow(ConfigFlow, domain=DOMAIN):
-    """Choose a name and the sources in the order they are tried."""
+def helper_of(entry: ConfigEntry) -> str:
+    """Return which helper an entry is."""
+    helper: str = entry.data.get(CONF_HELPER, HELPER_FAILOVER)
+    return helper
+
+
+class EntityHelpersConfigFlow(ConfigFlow, domain=DOMAIN):
+    """Choose a helper, then its name and entities."""
 
     VERSION = 1
 
@@ -234,11 +252,116 @@ class EntityFailoverConfigFlow(ConfigFlow, domain=DOMAIN):
 
     @staticmethod
     @callback
-    def async_get_options_flow(config_entry: ConfigEntry) -> EntityFailoverOptionsFlow:  # noqa: ARG004 - HA signature
-        """Return the timeouts flow."""
-        return EntityFailoverOptionsFlow()
+    def async_get_options_flow(config_entry: ConfigEntry) -> EntityHelpersOptionsFlow:  # noqa: ARG004 - HA signature
+        """Return the settings flow."""
+        return EntityHelpersOptionsFlow()
 
-    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:  # noqa: ARG002 - HA signature
+        """Choose the helper to create."""
+        options = [HELPER_FAILOVER, HELPER_DIFFERENCE, HELPER_ATTRIBUTE]
+        if legacy_entries(self.hass):
+            options.append("import_legacy")
+        return self.async_show_menu(step_id="user", menu_options=options)
+
+    async def async_step_import_legacy(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Move the entities made with Entity Failover, this integration's former name."""
+        if user_input is None:
+            return self.async_show_form(
+                step_id="import_legacy",
+                description_placeholders={
+                    "entities": ", ".join(entry.title for entry in legacy_entries(self.hass))
+                },
+            )
+        moved = await async_migrate(self.hass)
+        return self.async_abort(
+            reason="legacy_imported", description_placeholders={"moved": ", ".join(moved) or "-"}
+        )
+
+    async def async_step_import(self, import_data: dict[str, Any]) -> ConfigFlowResult:
+        """Create an entry moved from Entity Failover, as it was."""
+        return self.async_create_entry(
+            title=import_data["title"], data=import_data["data"], options=import_data["options"]
+        )
+
+    async def async_step_difference(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Create a sensor showing one sensor minus another."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                if not user_input[CONF_NAME].strip():
+                    raise sensor_flow.SensorFlowError(_EMPTY_NAME)  # noqa: TRY301 - same handling as the others
+                data, options = sensor_flow.difference_entry(self.hass, user_input)
+            except sensor_flow.SensorFlowError as ex:
+                errors["base"] = str(ex)
+            else:
+                return self.async_create_entry(
+                    title=user_input[CONF_NAME].strip(),
+                    data={CONF_HELPER: HELPER_DIFFERENCE, **data},
+                    options=options,
+                )
+        schema = sensor_flow.difference_schema(with_name=True)
+        return self.async_show_form(
+            step_id="difference",
+            data_schema=self.add_suggested_values_to_schema(schema, user_input or {}),
+            errors=errors,
+        )
+
+    async def async_step_attribute(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Create a sensor showing one attribute of an entity: first the entity."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                if not user_input[CONF_NAME].strip():
+                    raise sensor_flow.SensorFlowError(_EMPTY_NAME)  # noqa: TRY301 - same handling as the others
+                source = sensor_flow.reference(self.hass, user_input[CONF_SOURCE])
+            except sensor_flow.SensorFlowError as ex:
+                errors["base"] = str(ex)
+            else:
+                self._title = user_input[CONF_NAME].strip()
+                self._data = {CONF_HELPER: HELPER_ATTRIBUTE, CONF_SOURCE: source}
+                return await self.async_step_attribute_details()
+        return self.async_show_form(
+            step_id="attribute",
+            data_schema=self.add_suggested_values_to_schema(
+                sensor_flow.source_schema(), user_input or {}
+            ),
+            errors=errors,
+        )
+
+    async def async_step_attribute_details(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Choose the attribute and how to show it."""
+        source = resolve(self.hass, self._data[CONF_SOURCE])
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                options = sensor_flow.attribute_options(self.hass, source, user_input)
+            except sensor_flow.SensorFlowError as ex:
+                errors["base"] = str(ex)
+            else:
+                return self.async_create_entry(
+                    title=self._title,
+                    data={**self._data, CONF_ATTRIBUTE: user_input[CONF_ATTRIBUTE]},
+                    options=options,
+                )
+        return self.async_show_form(
+            step_id="attribute_details",
+            data_schema=self.add_suggested_values_to_schema(
+                sensor_flow.attribute_schema(source), user_input or {}
+            ),
+            errors=errors,
+        )
+
+    async def async_step_failover(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         """Create a failover entity."""
         errors: dict[str, str] = {}
         if user_input is not None:
@@ -264,7 +387,7 @@ class EntityFailoverConfigFlow(ConfigFlow, domain=DOMAIN):
             }
         )
         return self.async_show_form(
-            step_id="user",
+            step_id="failover",
             data_schema=self.add_suggested_values_to_schema(schema, user_input or {}),
             errors=errors,
         )
@@ -285,6 +408,9 @@ class EntityFailoverConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         """Change the sources; the entity and its type stay."""
         entry = self._get_reconfigure_entry()
+        if helper_of(entry) != HELPER_FAILOVER:
+            # Sensors change everything through Configure.
+            return self.async_abort(reason="use_configure")
         errors: dict[str, str] = {}
         if user_input is not None:
             try:
@@ -335,10 +461,80 @@ def _power_selector() -> selector.EntitySelector:
     return selector.EntitySelector(selector.EntitySelectorConfig(domain=list(POWER_DOMAINS)))
 
 
-class EntityFailoverOptionsFlow(OptionsFlow):
-    """Change the sources and how long each gets before the next one is tried."""
+class EntityHelpersOptionsFlow(OptionsFlow):
+    """Change a helper's entities and settings."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Show the form for the entry's helper."""
+        helper = helper_of(self.config_entry)
+        if helper == HELPER_DIFFERENCE:
+            return await self.async_step_difference(user_input)
+        if helper == HELPER_ATTRIBUTE:
+            return await self.async_step_attribute(user_input)
+        return await self.async_step_failover(user_input)
+
+    async def async_step_difference(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Change the two sensors and how the difference is shown."""
+        entry = self.config_entry
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                data, options = sensor_flow.difference_entry(self.hass, user_input)
+            except sensor_flow.SensorFlowError as ex:
+                errors["base"] = str(ex)
+            else:
+                # One update, so the entry reloads once.
+                self.hass.config_entries.async_update_entry(
+                    entry, data={CONF_HELPER: HELPER_DIFFERENCE, **data}, options=options
+                )
+                return self.async_create_entry(data=options)
+        current = {
+            CONF_MINUEND: resolve(self.hass, entry.data[CONF_MINUEND]),
+            CONF_SUBTRAHEND: resolve(self.hass, entry.data[CONF_SUBTRAHEND]),
+            **entry.options,
+        }
+        return self.async_show_form(
+            step_id="difference",
+            data_schema=self.add_suggested_values_to_schema(
+                sensor_flow.difference_schema(with_name=False), user_input or current
+            ),
+            errors=errors,
+        )
+
+    async def async_step_attribute(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Change the attribute and how it is shown; the entity stays."""
+        entry = self.config_entry
+        source = resolve(self.hass, entry.data[CONF_SOURCE])
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                options = sensor_flow.attribute_options(self.hass, source, user_input)
+            except sensor_flow.SensorFlowError as ex:
+                errors["base"] = str(ex)
+            else:
+                self.hass.config_entries.async_update_entry(
+                    entry,
+                    data={**entry.data, CONF_ATTRIBUTE: user_input[CONF_ATTRIBUTE]},
+                    options=options,
+                )
+                return self.async_create_entry(data=options)
+        current = {CONF_ATTRIBUTE: entry.data[CONF_ATTRIBUTE], **entry.options}
+        return self.async_show_form(
+            step_id="attribute",
+            data_schema=self.add_suggested_values_to_schema(
+                sensor_flow.attribute_schema(source),
+                user_input or {key: value for key, value in current.items() if value},
+            ),
+            errors=errors,
+        )
+
+    async def async_step_failover(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         """Show the sources and the timeouts."""
         entry = self.config_entry
         errors: dict[str, str] = {}

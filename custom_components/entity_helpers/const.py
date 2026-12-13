@@ -1,4 +1,4 @@
-"""Constants for Entity Failover."""
+"""Constants for Entity Helpers."""
 
 from __future__ import annotations
 
@@ -6,9 +6,17 @@ from typing import Final
 
 from homeassistant.const import Platform
 
-DOMAIN: Final = "entity_failover"
+DOMAIN: Final = "entity_helpers"
+#: The integration this one was called before; its entries are imported once.
+LEGACY_DOMAIN: Final = "entity_failover"
 #: Entity types a failover entity can be.
 PLATFORMS: Final = (Platform.LIGHT, Platform.SWITCH, Platform.CLIMATE)
+
+#: Which helper an entry is; entries without it are failover entities.
+CONF_HELPER: Final = "helper"
+HELPER_FAILOVER: Final = "failover"
+HELPER_DIFFERENCE: Final = "difference"
+HELPER_ATTRIBUTE: Final = "attribute"
 
 CONF_SOURCES: Final = "sources"
 CONF_PLATFORM: Final = "platform"
@@ -40,3 +48,18 @@ SOURCE_DOMAINS: Final[dict[str, frozenset[str]]] = {
     Platform.SWITCH: ON_OFF_DOMAINS,
     Platform.CLIMATE: frozenset({"climate"}),
 }
+
+# Difference sensor: minuend minus subtrahend.
+CONF_MINUEND: Final = "minuend"
+CONF_SUBTRAHEND: Final = "subtrahend"
+CONF_ABSOLUTE: Final = "absolute"
+CONF_PRECISION: Final = "precision"
+#: Entity types whose state can be a number.
+NUMBER_DOMAINS: Final = ("sensor", "number", "input_number")
+
+# Attribute sensor: one attribute of another entity.
+CONF_SOURCE: Final = "source"
+CONF_ATTRIBUTE: Final = "attribute"
+CONF_UNIT: Final = "unit_of_measurement"
+CONF_DEVICE_CLASS: Final = "device_class"
+CONF_STATE_CLASS: Final = "state_class"

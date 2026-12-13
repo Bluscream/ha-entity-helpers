@@ -11,9 +11,9 @@ from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
-from custom_components.entity_failover.const import CONF_SOURCES, DOMAIN
+from custom_components.entity_helpers.const import CONF_SOURCES, DOMAIN
 
-from .conftest import SyntheticClimate, SyntheticLight, SyntheticSwitch, add
+from .conftest import SyntheticClimate, SyntheticLight, SyntheticSwitch, add, start_flow
 from .test_failover import create
 
 if TYPE_CHECKING:
@@ -174,7 +174,7 @@ async def test_devices_without_a_mac_and_the_power_switch_are_linked(hass: HomeA
     socket2 = SyntheticSwitch("Relay 2")
     await add(hass, socket2)
     entities.async_update_entity("switch.relay_2", device_id=relay_board.id)
-    flow = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    flow = await start_flow(hass, "failover")
     result = await hass.config_entries.flow.async_configure(
         flow["flow_id"],
         {

@@ -1,4 +1,4 @@
-"""Synthetic source devices for Entity Failover tests."""
+"""Synthetic source devices for Entity Helpers tests."""
 
 from __future__ import annotations
 
@@ -174,6 +174,16 @@ class SyntheticClimate(Synthetic, ClimateEntity):
         if await self._command("temperature", kwargs):
             self._attr_native_target_temperature = kwargs["temperature"]
             self.async_write_ha_state()
+
+
+async def start_flow(hass: HomeAssistant, helper: str) -> dict[str, Any]:
+    """Start the setup flow and pick a helper from its menu; return the helper's form."""
+    menu = await hass.config_entries.flow.async_init("entity_helpers", context={"source": "user"})
+    assert menu["type"] == "menu", menu
+    result = await hass.config_entries.flow.async_configure(
+        menu["flow_id"], {"next_step_id": helper}
+    )
+    return dict(result)
 
 
 async def add(hass: HomeAssistant, *devices: Synthetic) -> None:

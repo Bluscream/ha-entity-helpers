@@ -82,7 +82,7 @@ _CAPABILITY_KEYS: Final = (
 #: Failover entities whose command is running further up the current call chain.
 #: Service calls run in the caller's task or in tasks copied from it, so a
 #: command that comes back through a group or template still sees the outer one.
-_RUNNING: ContextVar[frozenset[str]] = ContextVar("entity_failover_running", default=frozenset())
+_RUNNING: ContextVar[frozenset[str]] = ContextVar("entity_helpers_running", default=frozenset())
 
 
 class SourceFailedError(HomeAssistantError):
@@ -150,7 +150,7 @@ class FailoverEntity(Entity):
         self._attr_device_info = dr.DeviceInfo(
             identifiers={(DOMAIN, entry.entry_id)},
             name=entry.title,
-            manufacturer="Entity Failover",
+            manufacturer="Entity Helpers",
             model=f"Failover {entry.data[CONF_PLATFORM]}",
         )
         self._entry = entry
