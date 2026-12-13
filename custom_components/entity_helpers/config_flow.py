@@ -19,14 +19,17 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 from homeassistant.util.unit_conversion import TemperatureConverter
 
-from . import sensor_flow
+from . import combined_flow, sensor_flow
 from .capabilities import climate_capabilities, light_capabilities
 from .const import (
     CONF_ATTRIBUTE,
     CONF_CAPABILITIES,
     CONF_COMMAND_TIMEOUT,
     CONF_HELPER,
+    CONF_HIDE_MEMBERS,
+    CONF_MEMBERS,
     CONF_MINUEND,
+    CONF_OFFSETS,
     CONF_PLATFORM,
     CONF_POWER,
     CONF_POWER_ON_TIMEOUT,
@@ -34,11 +37,13 @@ from .const import (
     CONF_SOURCES,
     CONF_SUBTRAHEND,
     CONF_VERIFY_TIMEOUT,
+    CONF_WEIGHTS,
     DEFAULT_COMMAND_TIMEOUT,
     DEFAULT_POWER_ON_TIMEOUT,
     DEFAULT_VERIFY_TIMEOUT,
     DOMAIN,
     HELPER_ATTRIBUTE,
+    HELPER_COMBINED,
     HELPER_DIFFERENCE,
     HELPER_FAILOVER,
     ON_OFF_DOMAINS,
@@ -249,6 +254,7 @@ class EntityHelpersConfigFlow(ConfigFlow, domain=DOMAIN):
 
     _title: str
     _data: dict[str, Any]
+    _options: dict[str, Any]
 
     @staticmethod
     @callback
@@ -258,7 +264,7 @@ class EntityHelpersConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:  # noqa: ARG002 - HA signature
         """Choose the helper to create."""
-        options = [HELPER_FAILOVER, HELPER_DIFFERENCE, HELPER_ATTRIBUTE]
+        options = [HELPER_FAILOVER, HELPER_COMBINED, HELPER_DIFFERENCE, HELPER_ATTRIBUTE]
         if legacy_entries(self.hass):
             options.append("import_legacy")
         return self.async_show_menu(step_id="user", menu_options=options)
@@ -284,6 +290,52 @@ class EntityHelpersConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_create_entry(
             title=import_data["title"], data=import_data["data"], options=import_data["options"]
         )
+
+    async def async_step_combined(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Create a sensor showing one statistic over several sensors."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                if not user_input[CONF_NAME].strip():
+                    raise sensor_flow.SensorFlowError(_EMPTY_NAME)  # noqa: TRY301 - same handling as the others
+                data, options = combined_flow.combined_entry(self.hass, user_input, {})
+            except sensor_flow.SensorFlowError as ex:
+                errors["base"] = str(ex)
+            else:
+                self._title = user_input[CONF_NAME].strip()
+                self._data = {CONF_HELPER: HELPER_COMBINED, **data}
+                self._options = options
+                if user_input.get(combined_flow.CONF_ADJUST):
+                    return await self.async_step_combined_adjust()
+                return self._async_create_combined()
+        return self.async_show_form(
+            step_id="combined",
+            data_schema=self.add_suggested_values_to_schema(
+                combined_flow.combined_schema(with_name=True), user_input or {}
+            ),
+            errors=errors,
+        )
+
+    async def async_step_combined_adjust(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Set a weight and an offset per member."""
+        members = self._data[CONF_MEMBERS]
+        if user_input is not None:
+            weights, offsets = combined_flow.adjust_options(self.hass, members, user_input)
+            self._options = {**self._options, CONF_WEIGHTS: weights, CONF_OFFSETS: offsets}
+            return self._async_create_combined()
+        return self.async_show_form(
+            step_id="combined_adjust", data_schema=combined_flow.adjust_schema(self.hass, members)
+        )
+
+    def _async_create_combined(self) -> ConfigFlowResult:
+        combined_flow.apply_hidden(
+            self.hass, [], self._data[CONF_MEMBERS], hide=self._options[CONF_HIDE_MEMBERS]
+        )
+        return self.async_create_entry(title=self._title, data=self._data, options=self._options)
 
     async def async_step_difference(
         self, user_input: dict[str, Any] | None = None
@@ -467,11 +519,80 @@ class EntityHelpersOptionsFlow(OptionsFlow):
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Show the form for the entry's helper."""
         helper = helper_of(self.config_entry)
+        if helper == HELPER_COMBINED:
+            return await self.async_step_combined(user_input)
         if helper == HELPER_DIFFERENCE:
             return await self.async_step_difference(user_input)
         if helper == HELPER_ATTRIBUTE:
             return await self.async_step_attribute(user_input)
         return await self.async_step_failover(user_input)
+
+    _combined_data: dict[str, Any]
+    _combined_options: dict[str, Any]
+
+    async def async_step_combined(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Change the members and the settings."""
+        entry = self.config_entry
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                data, options = combined_flow.combined_entry(self.hass, user_input, entry.options)
+            except sensor_flow.SensorFlowError as ex:
+                errors["base"] = str(ex)
+            else:
+                self._combined_data = {CONF_HELPER: HELPER_COMBINED, **data}
+                self._combined_options = options
+                if user_input.get(combined_flow.CONF_ADJUST):
+                    return await self.async_step_combined_adjust()
+                return self._async_save_combined()
+        current = {
+            CONF_MEMBERS: [resolve(self.hass, ref) for ref in entry.data[CONF_MEMBERS]],
+            **entry.options,
+        }
+        return self.async_show_form(
+            step_id="combined",
+            data_schema=self.add_suggested_values_to_schema(
+                combined_flow.combined_schema(with_name=False), user_input or current
+            ),
+            errors=errors,
+        )
+
+    async def async_step_combined_adjust(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Change the weight and offset of each member."""
+        members = self._combined_data[CONF_MEMBERS]
+        if user_input is not None:
+            weights, offsets = combined_flow.adjust_options(self.hass, members, user_input)
+            self._combined_options = {
+                **self._combined_options,
+                CONF_WEIGHTS: weights,
+                CONF_OFFSETS: offsets,
+            }
+            return self._async_save_combined()
+        return self.async_show_form(
+            step_id="combined_adjust",
+            data_schema=self.add_suggested_values_to_schema(
+                combined_flow.adjust_schema(self.hass, members),
+                combined_flow.adjust_suggested(self.hass, self._combined_options),
+            ),
+        )
+
+    def _async_save_combined(self) -> ConfigFlowResult:
+        entry = self.config_entry
+        combined_flow.apply_hidden(
+            self.hass,
+            entry.data[CONF_MEMBERS],
+            self._combined_data[CONF_MEMBERS],
+            hide=self._combined_options[CONF_HIDE_MEMBERS],
+        )
+        # One update, so the entry reloads once.
+        self.hass.config_entries.async_update_entry(
+            entry, data=self._combined_data, options=self._combined_options
+        )
+        return self.async_create_entry(data=self._combined_options)
 
     async def async_step_difference(
         self, user_input: dict[str, Any] | None = None

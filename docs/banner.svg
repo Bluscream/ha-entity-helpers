@@ -15,5 +15,5 @@
   <image href="brand/icon.svg" x="90" y="60" width="280" height="280"/>
   <text x="440" y="170" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="84" font-weight="700" fill="#f2f6f8">Entity Helpers</text>
   <text x="442" y="232" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="36" fill="#f5a524">Entities made from other entities</text>
-  <text x="442" y="290" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="27" fill="#d6c2b0">Failover entities · difference sensors · attribute sensors</text>
+  <text x="442" y="290" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="27" fill="#d6c2b0">Failover · combined · difference · attribute</text>
 </svg>

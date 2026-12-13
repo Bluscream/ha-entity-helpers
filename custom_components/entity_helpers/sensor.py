@@ -28,6 +28,7 @@ from .const import (
     CONF_STATE_CLASS,
     CONF_SUBTRAHEND,
     CONF_UNIT,
+    HELPER_COMBINED,
     HELPER_DIFFERENCE,
 )
 
@@ -48,7 +49,11 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Add the entry's sensor."""
-    if entry.data[CONF_HELPER] == HELPER_DIFFERENCE:
+    if entry.data[CONF_HELPER] == HELPER_COMBINED:
+        from .combined import CombinedSensor  # noqa: PLC0415 - it builds on this module
+
+        async_add_entities([CombinedSensor(hass, entry)])
+    elif entry.data[CONF_HELPER] == HELPER_DIFFERENCE:
         async_add_entities([DifferenceSensor(hass, entry)])
     else:
         async_add_entities([AttributeSensor(hass, entry)])

@@ -5,6 +5,7 @@
         "title": "Create an entity helper",
         "menu_options": {
           "failover": "Failover entity: one entity over several ways to reach a device",
+          "combined": "Combined sensor: mean, median and more over several sensors",
           "difference": "Difference sensor: one sensor minus another",
           "attribute": "Attribute sensor: an attribute of an entity as a sensor",
           "import_legacy": "Move the entities made with Entity Failover"
@@ -25,6 +26,32 @@
       "thermostat": {
         "title": "Consider Better Thermostat",
         "description": "Thermostats work here, but we recommend [Better Thermostat]({better_thermostat}) for them. It controls one or more thermostats of a room together with an external temperature sensor and window sensors, and calibrates them.\n\nSubmit to create the failover thermostat anyway."
+      },
+      "combined": {
+        "title": "Create a combined sensor",
+        "description": "Combines several sensors into one value. Members are converted to the first one's unit. Readings that are unavailable, stale or far from the others are left out; the `used` and `excluded` attributes show which.",
+        "data": {
+          "name": "Name",
+          "members": "Sensors",
+          "statistic": "Statistic",
+          "precision": "Decimal places (optional)",
+          "hide_members": "Hide the sensors",
+          "min_members": "Minimum sensors",
+          "stale_minutes": "Leave out after no report for",
+          "max_deviation": "Leave out when this far from the median",
+          "adjust": "Set a weight and offset per sensor"
+        },
+        "data_description": {
+          "hide_members": "Hide the sensors from dashboards that list entities automatically. They are shown again when the combined sensor is deleted or this is turned off.",
+          "min_members": "The combined sensor is unavailable while fewer sensors than this can be used.",
+          "stale_minutes": "A sensor that has not reported for this long is left out, even if it still shows a value. 0 turns this off.",
+          "max_deviation": "With three or more readings, one further than this from their median is left out, in the sensors' unit. 0 turns this off.",
+          "adjust": "Next, give sensors a weight (how much they count in the mean and median) and an offset (added to their value, to correct one that reads high or low)."
+        }
+      },
+      "combined_adjust": {
+        "title": "Weights and offsets",
+        "description": "Weight: how much each sensor counts in the mean and median (1 = normal, 2 = twice as much, 0 = not at all). Offset: added to the sensor's value, in its unit after conversion; −0.5 corrects a sensor that reads half a degree high."
       },
       "difference": {
         "title": "Create a difference sensor",
@@ -97,7 +124,10 @@
       "same_sensor": "Choose two different sensors.",
       "incompatible_units": "The two sensors' units cannot be converted into each other.",
       "missing_attribute": "The entity does not have this attribute.",
-      "invalid_unit": "Enum, date and timestamp sensors cannot have a unit or state class."
+      "invalid_unit": "Enum, date and timestamp sensors cannot have a unit or state class.",
+      "too_few_members": "Choose at least two sensors.",
+      "same_member": "Choose each sensor only once.",
+      "min_members_too_high": "The minimum cannot be more than the number of sensors."
     },
     "abort": {
       "reconfigure_successful": "The sources were changed.",
@@ -124,9 +154,34 @@
       "same_sensor": "Choose two different sensors.",
       "incompatible_units": "The two sensors' units cannot be converted into each other.",
       "missing_attribute": "The entity does not have this attribute.",
-      "invalid_unit": "Enum, date and timestamp sensors cannot have a unit or state class."
+      "invalid_unit": "Enum, date and timestamp sensors cannot have a unit or state class.",
+      "too_few_members": "Choose at least two sensors.",
+      "same_member": "Choose each sensor only once.",
+      "min_members_too_high": "The minimum cannot be more than the number of sensors."
     },
     "step": {
+      "combined": {
+        "data": {
+          "members": "Sensors",
+          "statistic": "Statistic",
+          "precision": "Decimal places (optional)",
+          "hide_members": "Hide the sensors",
+          "min_members": "Minimum sensors",
+          "stale_minutes": "Leave out after no report for",
+          "max_deviation": "Leave out when this far from the median",
+          "adjust": "Change the weight and offset per sensor"
+        },
+        "data_description": {
+          "hide_members": "Hide the sensors from dashboards that list entities automatically. They are shown again when the combined sensor is deleted or this is turned off.",
+          "min_members": "The combined sensor is unavailable while fewer sensors than this can be used.",
+          "stale_minutes": "A sensor that has not reported for this long is left out, even if it still shows a value. 0 turns this off.",
+          "max_deviation": "With three or more readings, one further than this from their median is left out, in the sensors' unit. 0 turns this off."
+        }
+      },
+      "combined_adjust": {
+        "title": "Weights and offsets",
+        "description": "Weight: how much each sensor counts in the mean and median (1 = normal, 2 = twice as much, 0 = not at all). Offset: added to the sensor's value, in its unit after conversion; −0.5 corrects a sensor that reads half a degree high."
+      },
       "init": {
         "data": {
           "sources": "Sources, in order",
@@ -170,6 +225,17 @@
     }
   },
   "selector": {
+    "statistic": {
+      "options": {
+        "mean": "Mean (average)",
+        "median": "Median",
+        "min": "Minimum",
+        "max": "Maximum",
+        "range": "Range (maximum minus minimum)",
+        "sum": "Sum",
+        "last": "Most recently reported"
+      }
+    },
     "state_class": {
       "options": {
         "measurement": "Measurement",

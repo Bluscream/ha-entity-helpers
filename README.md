@@ -23,6 +23,7 @@ templates:
 | Helper | What it makes |
 | :--- | :--- |
 | [Failover entity](#failover-entity) | One light, switch or thermostat in front of several ways to reach the same device, tried in order. |
+| [Combined sensor](#combined-sensor) | One value over several sensors (mean, median, min, max, range, sum, latest), leaving out stale and outlying readings. |
 | [Difference sensor](#difference-sensor) | One sensor minus another, such as room minus outdoor temperature. |
 | [Attribute sensor](#attribute-sensor) | One attribute of an entity as a sensor of its own, such as a thermostat's current temperature. |
 
@@ -136,6 +137,43 @@ during setup, so their shared controls can be read; on/off sources may be offlin
 
 **Configure** on the integration entry changes the sources, their order and the timeouts.
 **Reconfigure** in the entry's menu changes only the sources.
+
+## Combined sensor
+
+Combines **several sensors into one value**, like Home Assistant's
+[combine](https://www.home-assistant.io/integrations/min_max/) and sensor group helpers, with
+what those lack for getting a reliable reading out of several sensors:
+
+| | Combine helper | Sensor group | Combined sensor |
+| :--- | :---: | :---: | :---: |
+| Mean, median, min, max, range, sum, latest | ✅ | ✅ | ✅ |
+| Rounding | ✅ | display only | ✅ |
+| Hide the members | ❌ | ✅ | ✅ |
+| Convert units (°F and °C members) | ❌ | ❌ | ✅ |
+| Leave out sensors that stopped reporting | ❌ | ❌ | ✅ |
+| Leave out readings far from the others | ❌ | ❌ | ✅ |
+| Weight per sensor (mean and median) | ❌ | ❌ | ✅ |
+| Offset per sensor | ❌ | ❌ | ✅ |
+| Minimum number of usable sensors | ❌ | all or one | ✅ any |
+| Shows which sensors were used and why others were not | ❌ | ❌ | ✅ |
+
+- **Units.** The result is in the first usable sensor's unit; others are converted into it,
+  and sensors whose units cannot be converted are refused during setup. *Range* over
+  temperatures is a temperature difference (`temperature_delta`).
+- **Left out:** sensors that are unavailable or not a number; with **Leave out after no report
+  for** set, sensors that have not reported for that long, even if they still show a value;
+  with **Leave out when this far from the median** set and three or more readings, readings
+  further than that from their median. The `used` and `excluded` attributes list them, with
+  the reason (`unavailable`, `stale`, `outlier`, `unit`).
+- **Minimum sensors.** While fewer sensors can be used, the combined sensor is unavailable.
+- **Weights and offsets.** Tick *Set a weight and offset per sensor* to set them on a second
+  page. A weight says how much a sensor counts in the mean and median (2 counts twice, 0 not
+  at all); an offset is added to its value, to correct one that reads high or low.
+- **Hide the sensors** hides the members the way a group does; they are shown again when the
+  option is turned off or the combined sensor is deleted.
+
+With two sensors the median equals the mean; the median only leaves out an odd reading from
+three sensors on.
 
 ## Difference sensor
 

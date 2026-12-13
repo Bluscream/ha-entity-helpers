@@ -63,3 +63,18 @@ CONF_ATTRIBUTE: Final = "attribute"
 CONF_UNIT: Final = "unit_of_measurement"
 CONF_DEVICE_CLASS: Final = "device_class"
 CONF_STATE_CLASS: Final = "state_class"
+
+# Combined sensor: one statistic over several sensors.
+HELPER_COMBINED: Final = "combined"
+CONF_MEMBERS: Final = "members"
+CONF_STATISTIC: Final = "statistic"
+CONF_HIDE_MEMBERS: Final = "hide_members"
+CONF_MIN_MEMBERS: Final = "min_members"
+#: Minutes without a report after which a member is left out; 0 turns it off.
+CONF_STALE_MINUTES: Final = "stale_minutes"
+#: Largest distance from the median a member may have; 0 turns it off.
+CONF_MAX_DEVIATION: Final = "max_deviation"
+#: Per-member weight and offset, keyed by the member's stored reference.
+CONF_WEIGHTS: Final = "weights"
+CONF_OFFSETS: Final = "offsets"
+STATISTICS: Final = ("mean", "median", "min", "max", "range", "sum", "last")

@@ -17,7 +17,16 @@ from homeassistant.const import Platform
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
-from .const import CONF_HELPER, CONF_PLATFORM, CONF_POWER, CONF_SOURCES, DOMAIN, HELPER_FAILOVER
+from .const import (
+    CONF_HELPER,
+    CONF_MEMBERS,
+    CONF_PLATFORM,
+    CONF_POWER,
+    CONF_SOURCES,
+    DOMAIN,
+    HELPER_COMBINED,
+    HELPER_FAILOVER,
+)
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -120,6 +129,14 @@ def _first_source_area(hass: HomeAssistant, entry: ConfigEntry) -> str | None:
         return registered.area_id
     device = dr.async_get(hass).async_get(registered.device_id) if registered.device_id else None
     return device.area_id if device else None
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Show the members a combined sensor hid again."""
+    if entry.data.get(CONF_HELPER) == HELPER_COMBINED:
+        from .combined_flow import apply_hidden  # noqa: PLC0415 - only needed here
+
+        apply_hidden(hass, entry.data[CONF_MEMBERS], [], hide=False)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
