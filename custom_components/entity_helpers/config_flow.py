@@ -19,7 +19,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 from homeassistant.util.unit_conversion import TemperatureConverter
 
-from . import combined_flow, sensor_flow
+from . import combined_flow, pwm_flow, sensor_flow
 from .capabilities import climate_capabilities, light_capabilities
 from .const import (
     CONF_ATTRIBUTE,
@@ -27,6 +27,7 @@ from .const import (
     CONF_COMMAND_TIMEOUT,
     CONF_HELPER,
     CONF_HIDE_MEMBERS,
+    CONF_HIDE_SWITCH,
     CONF_MEMBERS,
     CONF_MINUEND,
     CONF_OFFSETS,
@@ -36,6 +37,7 @@ from .const import (
     CONF_SOURCE,
     CONF_SOURCES,
     CONF_SUBTRAHEND,
+    CONF_SWITCH,
     CONF_VERIFY_TIMEOUT,
     CONF_WEIGHTS,
     DEFAULT_COMMAND_TIMEOUT,
@@ -46,6 +48,7 @@ from .const import (
     HELPER_COMBINED,
     HELPER_DIFFERENCE,
     HELPER_FAILOVER,
+    HELPER_PWM,
     ON_OFF_DOMAINS,
     PLATFORMS,
     POWER_DOMAINS,
@@ -264,7 +267,13 @@ class EntityHelpersConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:  # noqa: ARG002 - HA signature
         """Choose the helper to create."""
-        options = [HELPER_FAILOVER, HELPER_COMBINED, HELPER_DIFFERENCE, HELPER_ATTRIBUTE]
+        options = [
+            HELPER_FAILOVER,
+            HELPER_COMBINED,
+            HELPER_DIFFERENCE,
+            HELPER_ATTRIBUTE,
+            HELPER_PWM,
+        ]
         if legacy_entries(self.hass):
             options.append("import_legacy")
         return self.async_show_menu(step_id="user", menu_options=options)
@@ -289,6 +298,33 @@ class EntityHelpersConfigFlow(ConfigFlow, domain=DOMAIN):
         """Create an entry moved from Entity Failover, as it was."""
         return self.async_create_entry(
             title=import_data["title"], data=import_data["data"], options=import_data["options"]
+        )
+
+    async def async_step_pwm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Create a fan that pulses a switch, on for a share of each cycle."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                if not user_input[CONF_NAME].strip():
+                    raise sensor_flow.SensorFlowError(_EMPTY_NAME)  # noqa: TRY301 - same handling as the others
+                data, options = pwm_flow.pwm_entry(self.hass, user_input)
+            except sensor_flow.SensorFlowError as ex:
+                errors["base"] = str(ex)
+            else:
+                combined_flow.apply_hidden(
+                    self.hass, [], [data[CONF_SWITCH]], hide=options[CONF_HIDE_SWITCH]
+                )
+                return self.async_create_entry(
+                    title=user_input[CONF_NAME].strip(),
+                    data={CONF_HELPER: HELPER_PWM, **data},
+                    options=options,
+                )
+        return self.async_show_form(
+            step_id="pwm",
+            data_schema=self.add_suggested_values_to_schema(
+                pwm_flow.pwm_schema(with_name=True), user_input or {}
+            ),
+            errors=errors,
         )
 
     async def async_step_combined(
@@ -519,6 +555,8 @@ class EntityHelpersOptionsFlow(OptionsFlow):
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Show the form for the entry's helper."""
         helper = helper_of(self.config_entry)
+        if helper == HELPER_PWM:
+            return await self.async_step_pwm(user_input)
         if helper == HELPER_COMBINED:
             return await self.async_step_combined(user_input)
         if helper == HELPER_DIFFERENCE:
@@ -529,6 +567,35 @@ class EntityHelpersOptionsFlow(OptionsFlow):
 
     _combined_data: dict[str, Any]
     _combined_options: dict[str, Any]
+
+    async def async_step_pwm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Change the switch, the cycle and whether the switch is hidden."""
+        entry = self.config_entry
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                data, options = pwm_flow.pwm_entry(self.hass, user_input)
+            except sensor_flow.SensorFlowError as ex:
+                errors["base"] = str(ex)
+            else:
+                combined_flow.apply_hidden(
+                    self.hass,
+                    [entry.data[CONF_SWITCH]],
+                    [data[CONF_SWITCH]],
+                    hide=options[CONF_HIDE_SWITCH],
+                )
+                self.hass.config_entries.async_update_entry(
+                    entry, data={CONF_HELPER: HELPER_PWM, **data}, options=options
+                )
+                return self.async_create_entry(data=options)
+        current = {CONF_SWITCH: resolve(self.hass, entry.data[CONF_SWITCH]), **entry.options}
+        return self.async_show_form(
+            step_id="pwm",
+            data_schema=self.add_suggested_values_to_schema(
+                pwm_flow.pwm_schema(with_name=False), user_input or current
+            ),
+            errors=errors,
+        )
 
     async def async_step_combined(
         self, user_input: dict[str, Any] | None = None

@@ -24,6 +24,7 @@ templates:
 | :--- | :--- |
 | [Failover entity](#failover-entity) | One light, switch or thermostat in front of several ways to reach the same device, tried in order. |
 | [Combined sensor](#combined-sensor) | One value over several sensors (mean, median, min, max, range, sum, latest), leaving out stale and outlying readings. |
+| [Slow PWM fan](#slow-pwm-fan) | A fan with a speed, made from a plain socket: on for the speed's share of each cycle. |
 | [Difference sensor](#difference-sensor) | One sensor minus another, such as room minus outdoor temperature. |
 | [Attribute sensor](#attribute-sensor) | One attribute of an entity as a sensor of its own, such as a thermostat's current temperature. |
 
@@ -174,6 +175,28 @@ what those lack for getting a reliable reading out of several sensors:
 
 With two sensors the median equals the mean; the median only leaves out an odd reading from
 three sensors on.
+
+## Slow PWM fan
+
+Turns a **plain socket or switch into a fan with a speed**. Each cycle, the switch is on for
+the speed's share of it: at 25 % of a 60-minute cycle, 15 minutes on and 45 off. Useful for
+a fan, a dehumidifier or a pump that should only run part of the time.
+
+- **100 %** keeps the switch on, **off** (or 0 %) keeps it off; turning on again resumes the
+  last speed.
+- **Speed changes** take effect in the running cycle: a higher speed lengthens the current on
+  phase rather than starting over.
+- **Restarts.** The phase and when it started are restored, so the cycle continues where it
+  was; after a long downtime a fresh cycle starts.
+- **Shortest on or off time.** Phases shorter than this are skipped to spare the relay: at
+  very low speeds the switch stays off, at very high speeds on.
+- **Unreachable switch.** When the switch comes back from being unavailable, it is put into the
+  current phase.
+- **Hide the switch** so only the fan shows (on by default). It is shown again when the option
+  is turned off or the fan is deleted.
+- The `phase`, `next_change`, `on_minutes` and `off_minutes` attributes show what it does.
+
+This replaces the usual template fan + input number + looping script combination.
 
 ## Difference sensor
 

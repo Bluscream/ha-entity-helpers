@@ -64,6 +64,18 @@ CONF_UNIT: Final = "unit_of_measurement"
 CONF_DEVICE_CLASS: Final = "device_class"
 CONF_STATE_CLASS: Final = "state_class"
 
+# Slow PWM fan: a fan whose speed is the share of time a switch is on.
+HELPER_PWM: Final = "pwm"
+CONF_SWITCH: Final = "switch"
+#: Minutes of one on/off cycle; 50 % speed is half of it on, half off.
+CONF_CYCLE_MINUTES: Final = "cycle_minutes"
+#: Shortest on or off phase in minutes; shorter ones are skipped to spare the relay.
+CONF_MIN_SWITCH_MINUTES: Final = "min_switch_minutes"
+CONF_HIDE_SWITCH: Final = "hide_switch"
+DEFAULT_CYCLE_MINUTES: Final = 60
+#: Entity types a Slow PWM fan can pulse.
+PWM_DOMAINS: Final = ("switch", "light", "input_boolean", "fan")
+
 # Combined sensor: one statistic over several sensors.
 HELPER_COMBINED: Final = "combined"
 CONF_MEMBERS: Final = "members"

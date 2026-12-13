@@ -8,6 +8,7 @@
           "combined": "Combined sensor: mean, median and more over several sensors",
           "difference": "Difference sensor: one sensor minus another",
           "attribute": "Attribute sensor: an attribute of an entity as a sensor",
+          "pwm": "Slow PWM fan: a fan whose speed is how long a socket is on per cycle",
           "import_legacy": "Move the entities made with Entity Failover"
         }
       },
@@ -26,6 +27,23 @@
       "thermostat": {
         "title": "Consider Better Thermostat",
         "description": "Thermostats work here, but we recommend [Better Thermostat]({better_thermostat}) for them. It controls one or more thermostats of a room together with an external temperature sensor and window sensors, and calibrates them.\n\nSubmit to create the failover thermostat anyway."
+      },
+      "pwm": {
+        "title": "Create a Slow PWM fan",
+        "description": "Turns a plain socket or switch into a fan with a speed: each cycle the switch is on for the speed's share of it (50 % of a 60-minute cycle: 30 minutes on, 30 off). 100 % keeps it on, 0 % or off keeps it off. The cycle continues across restarts.",
+        "data": {
+          "name": "Name",
+          "switch": "Switch",
+          "cycle_minutes": "Cycle length",
+          "min_switch_minutes": "Shortest on or off time",
+          "hide_switch": "Hide the switch"
+        },
+        "data_description": {
+          "switch": "The socket, switch, light or input boolean that is pulsed.",
+          "cycle_minutes": "One on phase plus one off phase.",
+          "min_switch_minutes": "An on or off phase shorter than this is skipped, to spare the relay: at low speeds the switch then stays off, at high speeds on. 0 turns this off.",
+          "hide_switch": "Hide the switch from dashboards that list entities automatically, so only the fan shows. It is shown again when this is turned off or the fan is deleted."
+        }
       },
       "combined": {
         "title": "Create a combined sensor",
@@ -127,7 +145,9 @@
       "invalid_unit": "Enum, date and timestamp sensors cannot have a unit or state class.",
       "too_few_members": "Choose at least two sensors.",
       "same_member": "Choose each sensor only once.",
-      "min_members_too_high": "The minimum cannot be more than the number of sensors."
+      "min_members_too_high": "The minimum cannot be more than the number of sensors.",
+      "own_entity": "Choose a switch that is not an Entity Helpers entity.",
+      "min_switch_too_long": "The shortest on or off time must be at most half the cycle."
     },
     "abort": {
       "reconfigure_successful": "The sources were changed.",
@@ -157,9 +177,24 @@
       "invalid_unit": "Enum, date and timestamp sensors cannot have a unit or state class.",
       "too_few_members": "Choose at least two sensors.",
       "same_member": "Choose each sensor only once.",
-      "min_members_too_high": "The minimum cannot be more than the number of sensors."
+      "min_members_too_high": "The minimum cannot be more than the number of sensors.",
+      "own_entity": "Choose a switch that is not an Entity Helpers entity.",
+      "min_switch_too_long": "The shortest on or off time must be at most half the cycle."
     },
     "step": {
+      "pwm": {
+        "data": {
+          "switch": "Switch",
+          "cycle_minutes": "Cycle length",
+          "min_switch_minutes": "Shortest on or off time",
+          "hide_switch": "Hide the switch"
+        },
+        "data_description": {
+          "cycle_minutes": "One on phase plus one off phase. A change takes effect in the running cycle.",
+          "min_switch_minutes": "An on or off phase shorter than this is skipped, to spare the relay. 0 turns this off.",
+          "hide_switch": "Hide the switch from dashboards that list entities automatically, so only the fan shows."
+        }
+      },
       "combined": {
         "data": {
           "members": "Sensors",

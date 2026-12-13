@@ -23,9 +23,11 @@ from .const import (
     CONF_PLATFORM,
     CONF_POWER,
     CONF_SOURCES,
+    CONF_SWITCH,
     DOMAIN,
     HELPER_COMBINED,
     HELPER_FAILOVER,
+    HELPER_PWM,
 )
 
 if TYPE_CHECKING:
@@ -35,9 +37,12 @@ if TYPE_CHECKING:
 
 def _platform(entry: ConfigEntry) -> str:
     """Return the entity type the entry sets up."""
-    if entry.data.get(CONF_HELPER, HELPER_FAILOVER) == HELPER_FAILOVER:
+    helper = entry.data.get(CONF_HELPER, HELPER_FAILOVER)
+    if helper == HELPER_FAILOVER:
         platform: str = entry.data[CONF_PLATFORM]
         return platform
+    if helper == HELPER_PWM:
+        return Platform.FAN
     return Platform.SENSOR
 
 
@@ -53,7 +58,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         if (dict(entry.data), dict(entry.options)) != loaded:
             hass.config_entries.async_schedule_reload(entry.entry_id)
             return
-        if _platform(entry) == Platform.SENSOR:
+        if _platform(entry) in (Platform.SENSOR, Platform.FAN):
             hass.config_entries.async_schedule_reload(entry.entry_id)
             return
         _rename_device(hass, entry)
@@ -132,11 +137,13 @@ def _first_source_area(hass: HomeAssistant, entry: ConfigEntry) -> str | None:
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Show the members a combined sensor hid again."""
-    if entry.data.get(CONF_HELPER) == HELPER_COMBINED:
-        from .combined_flow import apply_hidden  # noqa: PLC0415 - only needed here
+    """Show the entities a combined sensor or Slow PWM fan hid again."""
+    from .combined_flow import apply_hidden  # noqa: PLC0415 - only needed here
 
+    if entry.data.get(CONF_HELPER) == HELPER_COMBINED:
         apply_hidden(hass, entry.data[CONF_MEMBERS], [], hide=False)
+    elif entry.data.get(CONF_HELPER) == HELPER_PWM:
+        apply_hidden(hass, [entry.data[CONF_SWITCH]], [], hide=False)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
