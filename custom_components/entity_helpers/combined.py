@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import statistics
 from dataclasses import dataclass, replace
 from datetime import timedelta
@@ -9,7 +10,11 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.sensor import SensorEntity, SensorStateClass
 from homeassistant.core import Event, EventStateChangedData, State, callback
-from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
+from homeassistant.helpers.event import (
+    async_track_state_change_event,
+    async_track_state_report_event,
+    async_track_time_interval,
+)
 from homeassistant.util import dt as dt_util
 
 from .const import (
@@ -48,12 +53,15 @@ class Reading:
 
 def weighted_median(readings: list[Reading]) -> float:
     """Return the value below and above which half the total weight lies."""
-    ordered = sorted(readings, key=lambda reading: reading.value)
+    # A reading that weighs nothing takes no part, not even as a midpoint partner.
+    ordered = sorted(
+        (reading for reading in readings if reading.weight > 0), key=lambda reading: reading.value
+    )
     total = sum(reading.weight for reading in ordered)
     running = 0.0
     for index, reading in enumerate(ordered):
         running += reading.weight
-        if running * 2 == total and index + 1 < len(ordered):
+        if math.isclose(running * 2, total) and index + 1 < len(ordered):
             # Exactly half: the midpoint, as the plain median does for an even count.
             return (reading.value + ordered[index + 1].value) / 2
         if running * 2 > total:
@@ -120,12 +128,19 @@ class CombinedSensor(SensorEntity):
         self._min_members = int(options.get(CONF_MIN_MEMBERS, 1))
         self._stale = timedelta(minutes=float(options.get(CONF_STALE_MINUTES, 0)))
         self._max_deviation = float(options.get(CONF_MAX_DEVIATION, 0))
+        #: The unit and device class shown, see _reference_unit.
+        self._unit: tuple[str | None, Any] | None = None
 
     async def async_added_to_hass(self) -> None:
         """Follow the members, and the clock when stale members are left out."""
         self.async_on_remove(
             async_track_state_change_event(self.hass, self._members, self._async_changed)
         )
+        if self._statistic == "last":
+            # A member repeating its value is the latest reading too.
+            self.async_on_remove(
+                async_track_state_report_event(self.hass, self._members, self._async_changed)
+            )
         if self._stale:
             self.async_on_remove(
                 async_track_time_interval(self.hass, self._async_tick, _STALE_CHECK)
@@ -133,7 +148,7 @@ class CombinedSensor(SensorEntity):
         self._compute()
 
     @callback
-    def _async_changed(self, _event: Event[EventStateChangedData]) -> None:
+    def _async_changed(self, _event: Event[EventStateChangedData] | Event[Any]) -> None:
         self._compute()
         self.async_write_ha_state()
 
@@ -145,7 +160,7 @@ class CombinedSensor(SensorEntity):
     def _compute(self) -> None:
         """Gather the usable readings and work out the statistic."""
         states = {entity_id: self.hass.states.get(entity_id) for entity_id in self._members}
-        unit, device_class = _reference_unit(states)
+        unit, device_class = self._reference_unit(states)
         excluded: dict[str, str] = {}
         readings: list[Reading] = []
         now = dt_util.utcnow()
@@ -213,13 +228,27 @@ class CombinedSensor(SensorEntity):
                 kept.append(reading)
         return kept
 
+    def _reference_unit(self, states: dict[str, State | None]) -> tuple[str | None, Any]:
+        """Return the unit and device class to show, kept while members come and go.
 
-def _reference_unit(states: dict[str, State | None]) -> tuple[str | None, Any]:
-    """Return the unit and device class of the first member with a number."""
-    for state in states.values():
-        if _number(state) is not None and state is not None:
-            return state.attributes.get("unit_of_measurement"), state.attributes.get("device_class")
-    return None, None
+        The first member's unit, as long as it reports one; otherwise the unit
+        used before, so one member dropping out does not switch W to kW.
+        """
+        first = states[self._members[0]]
+        if first is not None and "unit_of_measurement" in first.attributes:
+            self._unit = (
+                first.attributes["unit_of_measurement"],
+                first.attributes.get("device_class"),
+            )
+        elif self._unit is None:
+            for state in states.values():
+                if state is not None and _number(state) is not None:
+                    self._unit = (
+                        state.attributes.get("unit_of_measurement"),
+                        state.attributes.get("device_class"),
+                    )
+                    break
+        return self._unit if self._unit is not None else (None, None)
 
 
 def _known(device_class: Any) -> Any:  # noqa: ANN401 - attribute value

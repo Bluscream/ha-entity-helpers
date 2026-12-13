@@ -10,7 +10,9 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 
 from .const import (
+    CONF_HELPER,
     CONF_HIDE_MEMBERS,
+    CONF_HIDE_SWITCH,
     CONF_MAX_DEVIATION,
     CONF_MEMBERS,
     CONF_MIN_MEMBERS,
@@ -18,11 +20,15 @@ from .const import (
     CONF_PRECISION,
     CONF_STALE_MINUTES,
     CONF_STATISTIC,
+    CONF_SWITCH,
     CONF_WEIGHTS,
+    DOMAIN,
+    HELPER_COMBINED,
+    HELPER_PWM,
     NUMBER_DOMAINS,
     STATISTICS,
 )
-from .sensor import convert, resolve
+from .sensor import _number, convert, resolve
 from .sensor_flow import SensorFlowError, reference
 
 if TYPE_CHECKING:
@@ -114,10 +120,18 @@ def _kept(values: Mapping[str, float], references: list[str]) -> dict[str, float
 
 def _check_units(hass: HomeAssistant, members: list[str]) -> None:
     """Refuse members whose units cannot be converted into the first one's."""
-    states = [state for entity_id in members if (state := hass.states.get(entity_id))]
+    # Only members with a number now: an unavailable one carries no unit to compare.
+    states = [
+        state
+        for entity_id in members
+        if (state := hass.states.get(entity_id)) is not None and _number(state) is not None
+    ]
     with_unit = [state for state in states if "unit_of_measurement" in state.attributes]
     if not with_unit:
         return
+    if len(with_unit) != len(states):
+        # A member without a unit could never be put into the others' unit.
+        raise SensorFlowError(_INCOMPATIBLE_UNITS)
     first = with_unit[0].attributes
     for state in with_unit[1:]:
         if (
@@ -171,18 +185,48 @@ def adjust_options(
     return weights, offsets
 
 
-def apply_hidden(
-    hass: HomeAssistant, before: Iterable[str], after: Iterable[str], *, hide: bool
+def apply_hidden(  # noqa: PLR0913 - each argument is needed to tell whose hiding it is
+    hass: HomeAssistant,
+    before: Iterable[str],
+    after: Iterable[str],
+    *,
+    hidden_before: bool,
+    hide: bool,
+    entry_id: str | None = None,
 ) -> None:
-    """Hide the members, and show again those this integration hid that are no longer hidden."""
+    """Hide the entities in *after*, and show again those this entry hid that it no longer hides.
+
+    Only entities this entry hid itself (*hidden_before*) are shown again, and
+    not while another Entity Helpers entry still hides them; entities hidden by
+    the user or by another integration are left alone.
+    """
     registry = er.async_get(hass)
-    after_ids = {resolve(hass, ref) for ref in after}
-    for entity_id in after_ids | {resolve(hass, ref) for ref in before}:
+    after_ids = {resolve(hass, ref) for ref in after} if hide else set()
+    for entity_id in after_ids:
         registered = registry.async_get(entity_id)
-        if registered is None:
-            continue
-        if hide and entity_id in after_ids:
-            if registered.hidden_by is None:
-                registry.async_update_entity(entity_id, hidden_by=er.RegistryEntryHider.INTEGRATION)
-        elif registered.hidden_by is er.RegistryEntryHider.INTEGRATION:
+        if registered is not None and registered.hidden_by is None:
+            registry.async_update_entity(entity_id, hidden_by=er.RegistryEntryHider.INTEGRATION)
+    if not hidden_before:
+        return
+    for entity_id in {resolve(hass, ref) for ref in before} - after_ids:
+        registered = registry.async_get(entity_id)
+        if (
+            registered is not None
+            and registered.hidden_by is er.RegistryEntryHider.INTEGRATION
+            and entity_id not in hidden_by_entries(hass, exclude=entry_id)
+        ):
             registry.async_update_entity(entity_id, hidden_by=None)
+
+
+def hidden_by_entries(hass: HomeAssistant, *, exclude: str | None) -> set[str]:
+    """Return the entities Entity Helpers entries other than *exclude* keep hidden."""
+    hidden: set[str] = set()
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        if entry.entry_id == exclude:
+            continue
+        helper = entry.data.get(CONF_HELPER)
+        if helper == HELPER_COMBINED and entry.options.get(CONF_HIDE_MEMBERS):
+            hidden |= {resolve(hass, ref) for ref in entry.data[CONF_MEMBERS]}
+        elif helper == HELPER_PWM and entry.options.get(CONF_HIDE_SWITCH):
+            hidden.add(resolve(hass, entry.data[CONF_SWITCH]))
+    return hidden

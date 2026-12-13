@@ -94,8 +94,13 @@ def difference_entry(
         raise SensorFlowError(_SAME_SENSOR)
     data = {CONF_MINUEND: reference(hass, first), CONF_SUBTRAHEND: reference(hass, second)}
     minuend, subtrahend = hass.states.get(first), hass.states.get(second)
-    # Units can only be compared while both report them.
-    if minuend is not None and subtrahend is not None:
+    # Units can only be compared while both report them (an unavailable sensor has none).
+    if (
+        minuend is not None
+        and subtrahend is not None
+        and "unit_of_measurement" in minuend.attributes
+        and "unit_of_measurement" in subtrahend.attributes
+    ):
         unit = minuend.attributes.get("unit_of_measurement")
         other = subtrahend.attributes.get("unit_of_measurement")
         if convert(1.0, other, unit, minuend.attributes.get("device_class")) is None:

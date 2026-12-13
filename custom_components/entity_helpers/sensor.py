@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from datetime import date, datetime
 from typing import TYPE_CHECKING, Any
 
+import probatio as vol
 from homeassistant.components.sensor import (
+    DEVICE_CLASS_STATE_CLASSES,
     UNIT_CONVERTERS,
     SensorDeviceClass,
     SensorEntity,
@@ -16,6 +19,7 @@ from homeassistant.core import Event, EventStateChangedData, State, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device import async_entity_id_to_device
 from homeassistant.helpers.event import async_track_state_change_event
+from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_ABSOLUTE,
@@ -100,7 +104,11 @@ class _SourcedSensor(SensorEntity):
         self._attr_name = entry.title
         self._sources = [resolve(hass, reference) for reference in sources]
         # Shown on the first source's device, like Home Assistant's own helpers.
-        self.device_entry = async_entity_id_to_device(hass, self._sources[0])
+        try:
+            self.device_entry = async_entity_id_to_device(hass, self._sources[0])
+        except vol.Invalid:
+            # The source was deleted: show the sensor as unavailable, on no device.
+            self.device_entry = None
 
     async def async_added_to_hass(self) -> None:
         """Follow the sources."""
@@ -163,7 +171,14 @@ def _delta_class(device_class: Any) -> SensorDeviceClass | None:  # noqa: ANN401
         known = SensorDeviceClass(device_class)
     except ValueError:
         return None
-    return _DELTA_CLASSES.get(known, known)
+    delta = _DELTA_CLASSES.get(known, known)
+    # These sensors are measurements; classes that are only totals (energy,
+    # gas, money) would make Home Assistant reject them.
+    if SensorStateClass.MEASUREMENT not in DEVICE_CLASS_STATE_CLASSES.get(
+        delta, {SensorStateClass.MEASUREMENT}
+    ):
+        return None
+    return delta
 
 
 class AttributeSensor(_SourcedSensor):
@@ -200,10 +215,12 @@ class AttributeSensor(_SourcedSensor):
         self._attr_available = True
         self._attr_native_value = self._value(state.attributes[self._attribute])
 
-    def _value(self, raw: Any) -> Any:  # noqa: ANN401 - attribute values are untyped
+    def _value(self, raw: Any) -> Any:  # noqa: ANN401, PLR0911 - untyped values; one return per kind
         """Return the attribute as a state."""
         if raw is None:
             return None
+        if self.device_class in (SensorDeviceClass.TIMESTAMP, SensorDeviceClass.DATE):
+            return _moment(raw, self.device_class)
         if self._numeric:
             if isinstance(raw, bool):
                 return None
@@ -216,3 +233,14 @@ class AttributeSensor(_SourcedSensor):
         if isinstance(raw, Mapping | list | tuple | set):
             raw = ", ".join(str(item) for item in raw)
         return str(raw)[:_MAX_STATE]
+
+
+def _moment(raw: Any, device_class: SensorDeviceClass) -> datetime | date | None:  # noqa: ANN401 - attribute value
+    """Return an attribute as the datetime or date a timestamp or date sensor needs."""
+    if device_class == SensorDeviceClass.TIMESTAMP:
+        moment = raw if isinstance(raw, datetime) else dt_util.parse_datetime(str(raw))
+        # Home Assistant needs the time zone of a timestamp.
+        return moment if moment is not None and moment.tzinfo is not None else None
+    if isinstance(raw, datetime):
+        return raw.date()
+    return raw if isinstance(raw, date) else dt_util.parse_date(str(raw)[:10])

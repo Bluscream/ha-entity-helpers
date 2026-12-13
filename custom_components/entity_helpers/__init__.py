@@ -14,15 +14,21 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from homeassistant.const import Platform
+from homeassistant.core import Event, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 from .const import (
     CONF_HELPER,
+    CONF_HIDE_MEMBERS,
+    CONF_HIDE_SWITCH,
     CONF_MEMBERS,
+    CONF_MINUEND,
     CONF_PLATFORM,
     CONF_POWER,
+    CONF_SOURCE,
     CONF_SOURCES,
+    CONF_SUBTRAHEND,
     CONF_SWITCH,
     DOMAIN,
     HELPER_COMBINED,
@@ -64,7 +70,41 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         _rename_device(hass, entry)
 
     entry.async_on_unload(entry.add_update_listener(_async_entry_updated))
+    if entry.data.get(CONF_HELPER, HELPER_FAILOVER) != HELPER_FAILOVER:
+        _follow_renames(hass, entry)
     return True
+
+
+def _references(entry: ConfigEntry) -> list[str]:
+    """Return the entities a sensor or fan entry is made from."""
+    data = entry.data
+    singles = [data.get(key) for key in (CONF_MINUEND, CONF_SUBTRAHEND, CONF_SOURCE, CONF_SWITCH)]
+    return [*data.get(CONF_MEMBERS, []), *filter(None, singles)]
+
+
+def _follow_renames(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Reload the entry when one of its entities is renamed or removed.
+
+    The entities follow their sources by entity ID, read once at setup; a reload
+    reads the new one from the stored registry ID.
+    """
+    entities = er.async_get(hass)
+    watched = {
+        er.async_resolve_entity_id(entities, reference) or reference
+        for reference in _references(entry)
+    }
+
+    @callback
+    def _async_registry_updated(event: Event[er.EventEntityRegistryUpdatedData]) -> None:
+        data = event.data
+        if (data["action"] == "update" and data.get("old_entity_id") in watched) or (
+            data["action"] == "remove" and data["entity_id"] in watched
+        ):
+            hass.config_entries.async_schedule_reload(entry.entry_id)
+
+    entry.async_on_unload(
+        hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, _async_registry_updated)
+    )
 
 
 def _setup_failover_device(hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -137,13 +177,30 @@ def _first_source_area(hass: HomeAssistant, entry: ConfigEntry) -> str | None:
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Show the entities a combined sensor or Slow PWM fan hid again."""
+    """Show the entities a combined sensor or Slow PWM fan hid again; switch a fan's switch off."""
     from .combined_flow import apply_hidden  # noqa: PLC0415 - only needed here
+    from .pwm_flow import switch_off  # noqa: PLC0415 - only needed here
 
     if entry.data.get(CONF_HELPER) == HELPER_COMBINED:
-        apply_hidden(hass, entry.data[CONF_MEMBERS], [], hide=False)
+        apply_hidden(
+            hass,
+            entry.data[CONF_MEMBERS],
+            [],
+            hidden_before=bool(entry.options.get(CONF_HIDE_MEMBERS)),
+            hide=False,
+            entry_id=entry.entry_id,
+        )
     elif entry.data.get(CONF_HELPER) == HELPER_PWM:
-        apply_hidden(hass, [entry.data[CONF_SWITCH]], [], hide=False)
+        apply_hidden(
+            hass,
+            [entry.data[CONF_SWITCH]],
+            [],
+            hidden_before=bool(entry.options.get(CONF_HIDE_SWITCH)),
+            hide=False,
+            entry_id=entry.entry_id,
+        )
+        # Without the fan nothing would ever switch it off again.
+        await switch_off(hass, entry.data[CONF_SWITCH])
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

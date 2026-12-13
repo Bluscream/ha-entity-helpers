@@ -312,7 +312,11 @@ class EntityHelpersConfigFlow(ConfigFlow, domain=DOMAIN):
                 errors["base"] = str(ex)
             else:
                 combined_flow.apply_hidden(
-                    self.hass, [], [data[CONF_SWITCH]], hide=options[CONF_HIDE_SWITCH]
+                    self.hass,
+                    [],
+                    [data[CONF_SWITCH]],
+                    hidden_before=False,
+                    hide=options[CONF_HIDE_SWITCH],
                 )
                 return self.async_create_entry(
                     title=user_input[CONF_NAME].strip(),
@@ -369,7 +373,11 @@ class EntityHelpersConfigFlow(ConfigFlow, domain=DOMAIN):
 
     def _async_create_combined(self) -> ConfigFlowResult:
         combined_flow.apply_hidden(
-            self.hass, [], self._data[CONF_MEMBERS], hide=self._options[CONF_HIDE_MEMBERS]
+            self.hass,
+            [],
+            self._data[CONF_MEMBERS],
+            hidden_before=False,
+            hide=self._options[CONF_HIDE_MEMBERS],
         )
         return self.async_create_entry(title=self._title, data=self._data, options=self._options)
 
@@ -582,8 +590,15 @@ class EntityHelpersOptionsFlow(OptionsFlow):
                     self.hass,
                     [entry.data[CONF_SWITCH]],
                     [data[CONF_SWITCH]],
+                    hidden_before=bool(entry.options.get(CONF_HIDE_SWITCH)),
                     hide=options[CONF_HIDE_SWITCH],
+                    entry_id=entry.entry_id,
                 )
+                if resolve(self.hass, entry.data[CONF_SWITCH]) != resolve(
+                    self.hass, data[CONF_SWITCH]
+                ):
+                    # The fan lets go of the old switch: leave it off, not stuck on.
+                    await pwm_flow.switch_off(self.hass, entry.data[CONF_SWITCH])
                 self.hass.config_entries.async_update_entry(
                     entry, data={CONF_HELPER: HELPER_PWM, **data}, options=options
                 )
@@ -653,7 +668,9 @@ class EntityHelpersOptionsFlow(OptionsFlow):
             self.hass,
             entry.data[CONF_MEMBERS],
             self._combined_data[CONF_MEMBERS],
+            hidden_before=bool(entry.options.get(CONF_HIDE_MEMBERS)),
             hide=self._combined_options[CONF_HIDE_MEMBERS],
+            entry_id=entry.entry_id,
         )
         # One update, so the entry reloads once.
         self.hass.config_entries.async_update_entry(

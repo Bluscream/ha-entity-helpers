@@ -30,7 +30,7 @@
       },
       "pwm": {
         "title": "Create a Slow PWM fan",
-        "description": "Turns a plain socket or switch into a fan with a speed: each cycle the switch is on for the speed's share of it (50 % of a 60-minute cycle: 30 minutes on, 30 off). 100 % keeps it on, 0 % or off keeps it off. The cycle continues across restarts.",
+        "description": "Turns a plain socket or switch into a fan with a speed: each cycle the switch is on for the speed's share of it (50 % of a 60-minute cycle: 30 minutes on, 30 off). 100 % keeps it on, 0 % or off keeps it off. The cycle continues across restarts. Deleting the fan, or giving it another switch, switches the old one off.",
         "data": {
           "name": "Name",
           "switch": "Switch",
@@ -109,7 +109,7 @@
       },
       "import_legacy": {
         "title": "Move from Entity Failover",
-        "description": "Entity Failover is now Entity Helpers. This recreates its entities here and removes the old ones; each keeps its entity ID, name, area, icon, aliases and labels, so automations, scripts and dashboards keep working.\n\nTo move: {entities}\n\nAfterwards, uninstall Entity Failover."
+        "description": "Entity Failover is now Entity Helpers. This recreates its entities here and removes the old ones; each keeps its entity ID, name, area, icon, aliases and labels, so automations, scripts and dashboards that use the entity ID keep working. Device triggers and actions, voice assistant exposure and disabled entities are not carried over: check those afterwards.\n\nTo move: {entities}\n\nAfterwards, uninstall Entity Failover."
       },
       "reconfigure": {
         "title": "Change the sources",

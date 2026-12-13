@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING, Any
 
 import probatio as vol
-from homeassistant.const import CONF_NAME
+from homeassistant.const import CONF_NAME, SERVICE_TURN_OFF, STATE_ON
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 
@@ -18,6 +19,7 @@ from .const import (
     DOMAIN,
     PWM_DOMAINS,
 )
+from .sensor import resolve
 from .sensor_flow import SensorFlowError, reference
 
 if TYPE_CHECKING:
@@ -25,6 +27,7 @@ if TYPE_CHECKING:
 
     from homeassistant.core import HomeAssistant
 
+_LOGGER = logging.getLogger(__name__)
 _OWN_ENTITY = "own_entity"
 _MIN_TOO_LONG = "min_switch_too_long"
 
@@ -53,6 +56,20 @@ def pwm_schema(*, with_name: bool) -> vol.Schema:
     fields[vol.Required(CONF_MIN_SWITCH_MINUTES, default=0)] = _minutes(0, 10_000)
     fields[vol.Required(CONF_HIDE_SWITCH, default=True)] = selector.BooleanSelector()
     return vol.Schema(fields)
+
+
+async def switch_off(hass: HomeAssistant, switch_reference: str) -> None:
+    """Switch a fan's (former) switch off, logging instead of failing when it cannot be."""
+    entity_id = resolve(hass, switch_reference)
+    state = hass.states.get(entity_id)
+    if state is None or state.state != STATE_ON:
+        return
+    try:
+        await hass.services.async_call(
+            entity_id.split(".", 1)[0], SERVICE_TURN_OFF, {"entity_id": entity_id}, blocking=True
+        )
+    except Exception:
+        _LOGGER.warning("Could not switch off %s", entity_id, exc_info=True)
 
 
 def pwm_entry(

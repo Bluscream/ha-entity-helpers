@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
@@ -16,7 +17,6 @@ from homeassistant.const import (
     STATE_UNKNOWN,
 )
 from homeassistant.core import Event, EventStateChangedData, callback
-from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import (
     async_track_point_in_utc_time,
     async_track_state_change_event,
@@ -95,6 +95,8 @@ class SlowPwmFan(FanEntity, RestoreEntity):
         self._phase_started = dt_util.utcnow()
         self._next_change: datetime | None = None
         self._cancel_timer: Any = None
+        self._lock = asyncio.Lock()
+        self._removed = False
 
     # State
 
@@ -140,6 +142,11 @@ class SlowPwmFan(FanEntity, RestoreEntity):
         self.async_on_remove(self._cancel)
         await self._async_apply()
 
+    async def async_will_remove_from_hass(self) -> None:
+        """Stop for good: a pending apply must not schedule a new timer."""
+        self._removed = True
+        self._cancel()
+
     @callback
     def _cancel(self) -> None:
         if self._cancel_timer is not None:
@@ -149,9 +156,11 @@ class SlowPwmFan(FanEntity, RestoreEntity):
 
     @callback
     def _async_switch_changed(self, event: Event[EventStateChangedData]) -> None:
-        """Put the switch back in its phase when it comes back from being unavailable."""
-        old = event.data["old_state"]
-        if old is not None and old.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+        """Put the switch into its phase when it appears or comes back from being unavailable."""
+        old, new = event.data["old_state"], event.data["new_state"]
+        if new is None or new.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            return
+        if old is None or old.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
             self.hass.async_create_task(self._async_apply())
 
     # Commands
@@ -162,14 +171,15 @@ class SlowPwmFan(FanEntity, RestoreEntity):
         preset_mode: str | None = None,  # noqa: ARG002 - HA signature
         **kwargs: Any,  # noqa: ARG002, ANN401 - HA signature
     ) -> None:
-        """Start the cycle, at *percentage* if given."""
+        """Start the cycle, at *percentage* if given; a running cycle carries on."""
         if percentage == 0:
             await self.async_turn_off()
             return
         if percentage is not None:
             self._speed = percentage
-        self._on = True
-        self._start_cycle()
+        if not self._on:
+            self._on = True
+            self._start_cycle()
         await self._async_apply()
 
     async def async_turn_off(self, **kwargs: Any) -> None:  # noqa: ARG002, ANN401 - HA signature
@@ -195,19 +205,30 @@ class SlowPwmFan(FanEntity, RestoreEntity):
     # The cycle
 
     async def _async_apply(self) -> None:
-        """Bring the switch into the current phase and schedule the next change."""
+        """Bring the switch into the current phase and schedule the next change.
+
+        One at a time: the timer, commands and the switch coming back can all
+        ask for it, and their switching must not interleave.
+        """
+        async with self._lock:
+            if self._removed:
+                return
+            wanted = self._plan()
+            # The next change is scheduled before switching, so a failing or
+            # hanging switch cannot stop the cycle.
+            self.async_write_ha_state()
+            await self._async_switch(on=wanted)
+
+    def _plan(self) -> bool:
+        """Work out the current phase, schedule its end; return whether the switch is on."""
         self._cancel()
         if not self._on:
-            await self._async_switch(on=False)
-            self.async_write_ha_state()
-            return
+            return False
         on, off = phase_lengths(self._speed, self._cycle, self._minimum)
         if not on or not off:
             # Always off or always on: nothing to schedule.
             self._phase = _PHASE_ON if on else _PHASE_OFF
-            await self._async_switch(on=bool(on))
-            self.async_write_ha_state()
-            return
+            return bool(on)
         now = dt_util.utcnow()
         # Skip over phases that ended meanwhile (after a restart or a speed change).
         while True:
@@ -220,10 +241,9 @@ class SlowPwmFan(FanEntity, RestoreEntity):
             if now - end > on + off:
                 # Long gone (days of downtime): start a fresh cycle now.
                 self._phase, self._phase_started = _PHASE_ON, now
-        await self._async_switch(on=self._phase == _PHASE_ON)
         self._next_change = end
         self._cancel_timer = async_track_point_in_utc_time(self.hass, self._async_phase_ended, end)
-        self.async_write_ha_state()
+        return self._phase == _PHASE_ON
 
     async def _async_phase_ended(self, _now: datetime) -> None:
         self._cancel_timer = None
@@ -246,6 +266,6 @@ class SlowPwmFan(FanEntity, RestoreEntity):
                 {"entity_id": self._switch},
                 blocking=True,
             )
-        except HomeAssistantError as ex:
-            # Keep cycling: the next phase change, or the switch coming back, tries again.
-            _LOGGER.warning("%s could not switch %s: %s", self.entity_id, self._switch, ex)
+        except Exception as ex:  # noqa: BLE001 - whatever the switch raises, the cycle goes on
+            # The next phase change, or the switch coming back, tries again.
+            _LOGGER.warning("%s could not switch %s: %r", self.entity_id, self._switch, ex)
