@@ -116,6 +116,18 @@ async def test_removing_the_fan_switches_off(hass: HomeAssistant) -> None:
     assert not socket.is_on
 
 
+async def test_off_fan_leaves_the_switch_to_others(hass: HomeAssistant) -> None:
+    """While off, the fan does not switch off a switch someone else turned on."""
+    socket = await create_fan(hass)
+    await call(hass, "turn_on", "switch.socket")
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert socket.is_on
+    await call(hass, "turn_off", "fan.fan")
+    assert not socket.is_on
+
+
 # Hiding
 
 

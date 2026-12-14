@@ -140,7 +140,8 @@ class SlowPwmFan(FanEntity, RestoreEntity):
             async_track_state_change_event(self.hass, [self._switch], self._async_switch_changed)
         )
         self.async_on_remove(self._cancel)
-        await self._async_apply()
+        # Not awaited: a slow switch must not hold up Home Assistant's start.
+        self.hass.async_create_task(self._async_apply(), eager_start=False)
 
     async def async_will_remove_from_hass(self) -> None:
         """Stop for good: a pending apply must not schedule a new timer."""
@@ -185,7 +186,7 @@ class SlowPwmFan(FanEntity, RestoreEntity):
     async def async_turn_off(self, **kwargs: Any) -> None:  # noqa: ARG002, ANN401 - HA signature
         """Stop the cycle and switch off."""
         self._on = False
-        await self._async_apply()
+        await self._async_apply(release=True)
 
     async def async_set_percentage(self, percentage: int) -> None:
         """Change the speed; 0 turns off. The running phase is shortened or lengthened."""
@@ -204,8 +205,11 @@ class SlowPwmFan(FanEntity, RestoreEntity):
 
     # The cycle
 
-    async def _async_apply(self) -> None:
+    async def _async_apply(self, *, release: bool = False) -> None:
         """Bring the switch into the current phase and schedule the next change.
+
+        While the fan is off the switch is left to whoever else uses it; only
+        turning the fan off (*release*) switches it off.
 
         One at a time: the timer, commands and the switch coming back can all
         ask for it, and their switching must not interleave.
@@ -217,7 +221,8 @@ class SlowPwmFan(FanEntity, RestoreEntity):
             # The next change is scheduled before switching, so a failing or
             # hanging switch cannot stop the cycle.
             self.async_write_ha_state()
-            await self._async_switch(on=wanted)
+            if self._on or release:
+                await self._async_switch(on=wanted)
 
     def _plan(self) -> bool:
         """Work out the current phase, schedule its end; return whether the switch is on."""
