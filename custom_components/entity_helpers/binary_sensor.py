@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
@@ -33,6 +34,8 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
+_LOGGER = logging.getLogger(__name__)
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -55,13 +58,35 @@ class _Stored(ExtraStoredData):
         return {
             "source": self.source,
             "is_on": self.state.is_on,
+            "available": self.state.available,
             "started": self.state.started.isoformat() if self.state.started else None,
             "finished": self.state.finished.isoformat() if self.state.finished else None,
         }
 
 
-def _moment(raw: str | None) -> datetime | None:
-    return dt_util.parse_datetime(raw) if raw else None
+def _moment(raw: object) -> datetime | None:
+    """Return a stored time; raise ValueError if it is none."""
+    if raw is None:
+        return None
+    moment = dt_util.parse_datetime(raw) if isinstance(raw, str) else None
+    if moment is None or moment.tzinfo is None:
+        msg = f"not a time with a time zone: {raw!r}"
+        raise ValueError(msg)
+    return moment
+
+
+def _restored(stored: dict[str, Any]) -> RunningState:
+    """Return the stored state; raise KeyError or ValueError if it is damaged."""
+    is_on, available = stored["is_on"], stored["available"]
+    if not isinstance(is_on, bool | None) or not isinstance(available, bool):
+        msg = "is_on or available is not a boolean"
+        raise ValueError(msg)  # noqa: TRY004 - one kind of error for all damage
+    return RunningState(
+        is_on=is_on,
+        started=_moment(stored["started"]),
+        finished=_moment(stored["finished"]),
+        available=available,
+    )
 
 
 class RunningSensor(BinarySensorEntity, RestoreEntity):
@@ -128,14 +153,13 @@ class RunningSensor(BinarySensorEntity, RestoreEntity):
         """Restore the latest run, then follow the source."""
         await super().async_added_to_hass()
         last = await self.async_get_last_extra_data()
-        stored = last.as_dict() if last is not None else {}
+        stored = last.as_dict() if last is not None else None
         # The run of another appliance says nothing about this one.
-        if stored.get("source") == self._reference:
-            self._machine.state = RunningState(
-                is_on=stored["is_on"],
-                started=_moment(stored["started"]),
-                finished=_moment(stored["finished"]),
-            )
+        if isinstance(stored, dict) and stored.get("source") == self._reference:
+            try:
+                self._machine.state = _restored(stored)
+            except (KeyError, ValueError) as ex:
+                _LOGGER.warning("%s: stored run ignored: %r", self.entity_id, ex)
         self.async_on_remove(
             async_track_state_change_event(self.hass, [self._source], self._async_look)
         )

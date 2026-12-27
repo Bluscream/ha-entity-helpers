@@ -60,6 +60,8 @@ class RunningMachine:
         """Take in the current reading, None when there is none."""
         if value is None or not math.isfinite(value):
             self._pending = None
+            if not self.state.available:
+                return  # also after a restart: only a reading makes it available again
             self._missing_since = self._missing_since or now
             self.state.available = now - self._missing_since < self.settings.dropout
             return

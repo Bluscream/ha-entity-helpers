@@ -210,7 +210,8 @@ attributes `started`, `finished` and `duration` (in seconds) describe the latest
 and ends when the reading crosses the limit, not when the delay is over.
 
 **Without a reading** the last state is kept for a few minutes, then the sensor is unavailable.
-A dropout never ends a run. State and run survive a restart of Home Assistant. If the appliance
+A dropout never ends a run; a sensor stuck on an old value cannot be noticed. The very first
+reading decides at once, and between the limits it leaves the state unknown. State and run survive a restart of Home Assistant. If the appliance
 finished during a long outage, the run ends when the reading is back.
 
 | Option | Default | What it does |

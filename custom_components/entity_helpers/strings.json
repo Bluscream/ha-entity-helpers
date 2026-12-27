@@ -136,11 +136,11 @@
           "dropout_minutes": "Keep the state without a reading for"
         },
         "data_description": {
-          "on_above": "In the sensor's unit, such as W or A.",
+          "on_above": "In the sensor's own unit, such as W, kW or A.",
           "off_below": "In the sensor's unit. Between the two limits the state stays as it is.",
           "on_delay": "How long the reading must stay above its limit.",
           "off_delay": "How long the reading must stay below its limit. Longer than the longest pause within a run, so the pause does not count as the end.",
-          "dropout_minutes": "When the sensor stops reporting, the last state is kept this long; after that it is unavailable. A missing reading never ends a run."
+          "dropout_minutes": "While the sensor is unavailable, the last state is kept this long; after that this one is unavailable too. A missing reading never ends a run. A sensor stuck on an old value cannot be noticed."
         }
       }
     },
@@ -169,7 +169,9 @@
       "min_members_too_high": "The minimum cannot be more than the number of sensors.",
       "own_entity": "Choose a switch that is not an Entity Helpers entity.",
       "min_switch_too_long": "The shortest on or off time must be at most half the cycle.",
-      "limits_order": "The limit for not running cannot be above the limit for running."
+      "limits_order": "The limit for not running cannot be above the limit for running.",
+      "limit_zero": "The limit for not running must be more than 0.",
+      "not_power": "Choose a sensor of power or current."
     },
     "abort": {
       "reconfigure_successful": "The sources were changed.",
@@ -202,7 +204,9 @@
       "min_members_too_high": "The minimum cannot be more than the number of sensors.",
       "own_entity": "Choose a switch that is not an Entity Helpers entity.",
       "min_switch_too_long": "The shortest on or off time must be at most half the cycle.",
-      "limits_order": "The limit for not running cannot be above the limit for running."
+      "limits_order": "The limit for not running cannot be above the limit for running.",
+      "limit_zero": "The limit for not running must be more than 0.",
+      "not_power": "Choose a sensor of power or current."
     },
     "step": {
       "pwm": {
@@ -290,11 +294,11 @@
           "dropout_minutes": "Keep the state without a reading for"
         },
         "data_description": {
-          "on_above": "In the sensor's unit, such as W or A.",
+          "on_above": "In the sensor's own unit, such as W, kW or A.",
           "off_below": "In the sensor's unit. Between the two limits the state stays as it is.",
           "on_delay": "How long the reading must stay above its limit.",
           "off_delay": "How long the reading must stay below its limit. Longer than the longest pause within a run, so the pause does not count as the end.",
-          "dropout_minutes": "When the sensor stops reporting, the last state is kept this long; after that it is unavailable. A missing reading never ends a run."
+          "dropout_minutes": "While the sensor is unavailable, the last state is kept this long; after that this one is unavailable too. A missing reading never ends a run. A sensor stuck on an old value cannot be noticed."
         }
       }
     }

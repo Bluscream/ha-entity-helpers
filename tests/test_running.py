@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 import pytest
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.restore_state import RestoredExtraData
 from homeassistant.util import dt as dt_util
 
 from custom_components.entity_helpers import binary_sensor
@@ -208,7 +210,7 @@ async def test_restart_keeps_the_run(hass: HomeAssistant, clock: Clock) -> None:
     hass.states.async_remove(POWER)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
-    assert hass.states.get(ENTITY).state == "on"
+    assert hass.states.get(ENTITY).state == "unavailable"
     await clock.advance(60)
     await report(hass, 0)
     await clock.advance(180)
@@ -258,5 +260,52 @@ async def test_form_errors(hass: HomeAssistant) -> None:
     """Swapped limits, an empty name and a missing sensor are refused."""
     await report(hass, 0)
     assert (await create(hass, off_below=20))["errors"] == {"base": "limits_order"}
+    assert (await create(hass, off_below=0))["errors"] == {"base": "limit_zero"}
+    hass.states.async_set("sensor.heat", "20", {"device_class": "temperature"})
+    assert (await create(hass, source="sensor.heat"))["errors"] == {"base": "not_power"}
     assert (await create(hass, name=" "))["errors"] == {"base": "empty_name"}
     assert (await create(hass, source="sensor.nope"))["errors"] == {"base": "missing_entity"}
+
+
+GOOD = {
+    "source": POWER,
+    "is_on": True,
+    "available": True,
+    "started": "2026-12-26T12:00:00+00:00",
+    "finished": None,
+}
+
+
+@pytest.mark.parametrize(
+    ("changes", "expected"),
+    [
+        ({}, "on"),
+        ({"started": "2026-12-26T12:00:00"}, "unknown"),
+        ({"started": 5}, "unknown"),
+        ({"is_on": "yes"}, "unknown"),
+        ({"available": None}, "unknown"),
+    ],
+)
+async def test_damaged_stored_run_is_ignored(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch, changes: dict[str, Any], expected: str
+) -> None:
+    """Damaged stored data starts afresh instead of breaking the sensor."""
+    await report(hass, 10)
+
+    async def stored(_self: binary_sensor.RunningSensor) -> RestoredExtraData:
+        reference = hass.config_entries.async_entries(DOMAIN)[0].data["source"]
+        return RestoredExtraData({**GOOD, "source": reference, **changes})
+
+    monkeypatch.setattr(binary_sensor.RunningSensor, "async_get_last_extra_data", stored)
+    assert (await create(hass))["type"] == "create_entry"
+    assert hass.states.get(ENTITY).state == expected
+
+
+async def test_the_real_timer_ends_a_run(hass: HomeAssistant) -> None:
+    """Without a patched clock or a new report the delay ends the run."""
+    await report(hass, 2000)
+    assert (await create(hass, off_delay=0.3))["type"] == "create_entry"
+    await report(hass, 0)
+    assert hass.states.get(ENTITY).state == "on"
+    await asyncio.sleep(1)
+    assert hass.states.get(ENTITY).state == "off"
