@@ -108,6 +108,14 @@ by default) for a source to come up and then sends the full command there, with 
 and colour; if none comes up in time, the device stays on without them. The power switch is
 also the last resort for turning off. Its settings can be changed while the device is off.
 
+**State entity.** Some devices are not in the state their sources show: a TV used through
+another input is on while its streaming box is off. Choose a binary sensor, switch or input
+boolean that knows better, such as a sensor made from the socket's power, and it decides
+whether the entity shows on or off, and which way a toggle goes. Commands, their confirmation
+and the active source are not affected. While the state entity is unavailable or removed,
+the on/off state is unknown and a toggle turns on. It must not itself be made from the failover
+entity. Not for thermostats.
+
 **Device.** Each failover entity is its own device, named after it and placed in the first
 source's area when it is created. It shares its sources' and its power switch's hardware connections (MAC and
 Bluetooth addresses) and device identifiers, so their devices are listed under **Linked devices**
@@ -132,12 +140,13 @@ during setup, so their shared controls can be read; on/off sources may be offlin
 | :--- | :--- | :--- |
 | Sources, in order | as set up | The entities tried for each command, first to last. Drag to reorder. |
 | Power switch | none | A relay or socket in front of the device, see above. |
+| State entity | none | Decides whether the entity shows on or off, see above. |
 | Power-on wait | 30 s | How long a device gets to boot after its power switch is switched on. |
 | Command timeout | 45 s | How long a source gets to accept a command before the next one is tried. |
 | Confirmation timeout | 0 (off) | After turning a source on or off, wait this long for it to show the new state, otherwise try the next source. |
 
 **Configure** on the integration entry changes the sources, their order and the timeouts.
-**Reconfigure** in the entry's menu changes only the sources.
+**Reconfigure** in the entry's menu changes only the sources, power switch and state entity.
 
 ## Combined sensor
 

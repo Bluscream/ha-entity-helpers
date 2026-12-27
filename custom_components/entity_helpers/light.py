@@ -15,7 +15,7 @@ from homeassistant.const import SERVICE_TOGGLE, SERVICE_TURN_OFF, SERVICE_TURN_O
 from homeassistant.exceptions import ServiceValidationError
 
 from .const import CONF_CAPABILITIES, DOMAIN
-from .entity import FailoverEntity, is_on
+from .entity import FailoverEntity
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -49,9 +49,8 @@ class FailoverLight(FailoverEntity, LightEntity):
 
     @property
     def is_on(self) -> bool | None:
-        """Return whether the active source is on."""
-        state = self.active_state
-        return is_on(state) if state else None
+        """Return whether the device is on, see ``shown_on``."""
+        return self.shown_on
 
     @property
     def color_mode(self) -> ColorMode:
