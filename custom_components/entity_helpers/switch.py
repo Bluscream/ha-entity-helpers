@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.const import SERVICE_TOGGLE, SERVICE_TURN_OFF, SERVICE_TURN_ON
 
-from .entity import FailoverEntity
+from .entity import FailoverEntity, is_on
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -29,8 +29,9 @@ class FailoverSwitch(FailoverEntity, SwitchEntity):
 
     @property
     def is_on(self) -> bool | None:
-        """Return whether the device is on, see ``shown_on``."""
-        return self.shown_on
+        """Return whether the active source is on."""
+        state = self.active_state
+        return is_on(state) if state else None
 
     async def async_turn_on(self, **kwargs: Any) -> None:  # noqa: ANN401, ARG002 - HA signature
         """Turn on through the first source that does it."""

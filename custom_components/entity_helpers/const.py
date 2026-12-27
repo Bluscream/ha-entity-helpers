@@ -30,10 +30,6 @@ CONF_POWER_ON_TIMEOUT: Final = "power_on_timeout"
 DEFAULT_POWER_ON_TIMEOUT: Final = 30
 #: Entity types that can be a power switch.
 POWER_DOMAINS: Final = ("switch", "input_boolean", "light")
-#: An entity that shows whether the device is really on, such as a power meter's sensor.
-CONF_STATE_ENTITY: Final = "state_entity"
-#: Entity types that can show whether the device is on.
-STATE_DOMAINS: Final = ("binary_sensor", "input_boolean", "switch")
 
 #: Seconds a source gets to accept a command before the next one is tried.
 #: Bluetooth devices can take tens of seconds to connect.

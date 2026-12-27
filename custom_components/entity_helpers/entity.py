@@ -41,7 +41,6 @@ from .const import (
     CONF_POWER,
     CONF_POWER_ON_TIMEOUT,
     CONF_SOURCES,
-    CONF_STATE_ENTITY,
     CONF_VERIFY_TIMEOUT,
     DEFAULT_COMMAND_TIMEOUT,
     DEFAULT_POWER_ON_TIMEOUT,
@@ -167,11 +166,6 @@ class FailoverEntity(Entity):
         )
         #: The relay or socket that powers the device, if any.
         self._power: str | None = None
-        self._state_reference: str | None = entry.data.get(CONF_STATE_ENTITY)
-        #: Shows whether the device is really on, if set. It only decides what is
-        #: shown: a slow meter must not make a command look failed, or the next
-        #: source would be tried, which may cut the device's power.
-        self._state_entity: str | None = None
         self._sources: tuple[str, ...] = ()
         self._unsubscribe: CALLBACK_TYPE | None = None
         self._command_lock = asyncio.Lock()
@@ -225,20 +219,6 @@ class FailoverEntity(Entity):
         return fallback
 
     @property
-    def shown_on(self) -> bool | None:
-        """Return whether the device is on: by the state entity if one is set, else the active source.
-
-        A state entity without a value leaves it unknown. Falling back to the
-        sources could show an always-on socket's state, and a toggle would then
-        cut the device's power.
-        """
-        if self._state_reference is not None:
-            state = self._shown(self._state_entity) if self._state_entity else None
-        else:
-            state = self.active_state
-        return is_on(state) if state else None
-
-    @property
     def available(self) -> bool:
         """Return whether any source, or the power switch, has a state."""
         return self.active_state is not None
@@ -253,8 +233,6 @@ class FailoverEntity(Entity):
         }
         if self._power is not None:
             attributes["power_switch"] = self._power
-        if self._state_entity is not None:
-            attributes["state_entity"] = self._state_entity
         if self._last_failover is not None:
             attributes["last_failover"] = self._last_failover
         return attributes
@@ -308,37 +286,23 @@ class FailoverEntity(Entity):
             if self._power_reference
             else None
         )
-        state_entity = (
-            er.async_resolve_entity_id(registry, self._state_reference)
-            if self._state_reference
-            else None
-        )
         if (
             self._sources == tuple(sources)
             and self._power == power
-            and self._state_entity == state_entity
             and self._unsubscribe is not None
         ):
             return False
         self._unbind_sources()
         self._sources = tuple(sources)
         self._power = power
-        self._state_entity = state_entity
-        tracked = {*self._sources, *filter(None, (power, state_entity))}
+        tracked = [*self._sources, *([power] if power else [])]
         self._unsubscribe = async_track_state_change_event(self.hass, tracked, self._source_changed)
         return True
 
     @callback
     def _registry_changed(self, event: Event[er.EventEntityRegistryUpdatedData]) -> None:
         data = event.data
-        watched = {
-            *self._sources,
-            *self._references,
-            self._power,
-            self._power_reference,
-            self._state_entity,
-            self._state_reference,
-        }
+        watched = {*self._sources, *self._references, self._power, self._power_reference}
         if data["action"] == "update" and not (
             data["entity_id"] in watched or data.get("old_entity_id") in watched
         ):
@@ -419,7 +383,8 @@ class FailoverEntity(Entity):
     ) -> None:
         if service == SERVICE_TOGGLE:
             # Resolved under the lock, against the state the earlier command left.
-            if self.shown_on:
+            state = self.active_state
+            if state is not None and is_on(state):
                 service = SERVICE_TURN_OFF
                 data = {k: v for k, v in data.items() if k in _OFF_KEYS}
             else:

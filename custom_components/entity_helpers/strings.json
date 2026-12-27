@@ -18,12 +18,10 @@
         "data": {
           "name": "Name",
           "sources": "Sources, in order",
-          "power_switch": "Power switch (optional)",
-          "state_entity": "State entity (optional)"
+          "power_switch": "Power switch (optional)"
         },
         "data_description": {
-          "power_switch": "A relay or socket in front of the device. While no source is reachable and it is off, the device shows as off; turning on switches it on first, waits for a source to come up and then sends the command there. It is also the last resort for turning off.",
-          "state_entity": "Shows whether the device is really on, such as a sensor made from its socket's power. It only decides what is shown; commands still go through the sources. While it is unavailable, the state is unknown."
+          "power_switch": "A relay or socket in front of the device. While no source is reachable and it is off, the device shows as off; turning on switches it on first, waits for a source to come up and then sends the command there. It is also the last resort for turning off."
         }
       },
       "thermostat": {
@@ -118,12 +116,10 @@
         "description": "Choose the sources in the order they should be tried.",
         "data": {
           "sources": "Sources, in order",
-          "power_switch": "Power switch (optional)",
-          "state_entity": "State entity (optional)"
+          "power_switch": "Power switch (optional)"
         },
         "data_description": {
-          "power_switch": "A relay or socket in front of the device. While no source is reachable and it is off, the device shows as off; turning on switches it on first, waits for a source to come up and then sends the command there. It is also the last resort for turning off.",
-          "state_entity": "Shows whether the device is really on, such as a sensor made from its socket's power. It only decides what is shown; commands still go through the sources. While it is unavailable, the state is unknown."
+          "power_switch": "A relay or socket in front of the device. While no source is reachable and it is off, the device shows as off; turning on switches it on first, waits for a source to come up and then sends the command there. It is also the last resort for turning off."
         }
       }
     },
@@ -142,9 +138,6 @@
       "empty_name": "Enter a name.",
       "power_invalid": "The power switch must be an existing switch, input boolean or light, and not a failover entity.",
       "power_is_source": "The power switch cannot also be one of the sources.",
-      "state_invalid": "The state entity must be an existing binary sensor, switch or input boolean, and not a failover entity.",
-      "state_is_source": "The state entity cannot also be one of the sources or the power switch.",
-      "state_climate": "A thermostat cannot use a state entity: it has no on or off to show.",
       "missing_entity": "Choose an existing entity.",
       "same_sensor": "Choose two different sensors.",
       "incompatible_units": "The two sensors' units cannot be converted into each other.",
@@ -177,9 +170,6 @@
       "disabled_source": "One of the sources is disabled; enable it or choose another.",
       "power_invalid": "The power switch must be an existing switch, input boolean or light, and not a failover entity.",
       "power_is_source": "The power switch cannot also be one of the sources.",
-      "state_invalid": "The state entity must be an existing binary sensor, switch or input boolean, and not a failover entity.",
-      "state_is_source": "The state entity cannot also be one of the sources or the power switch.",
-      "state_climate": "A thermostat cannot use a state entity: it has no on or off to show.",
       "missing_entity": "Choose an existing entity.",
       "same_sensor": "Choose two different sensors.",
       "incompatible_units": "The two sensors' units cannot be converted into each other.",
@@ -233,7 +223,6 @@
           "command_timeout": "Command timeout",
           "verify_timeout": "Confirmation timeout",
           "power_switch": "Power switch (optional)",
-          "state_entity": "State entity (optional)",
           "power_on_timeout": "Power-on wait"
         },
         "data_description": {
@@ -241,7 +230,6 @@
           "command_timeout": "How long a source gets to accept a command before the next one is tried. Bluetooth devices can take tens of seconds to connect.",
           "verify_timeout": "After turning a source on or off, wait this long for it to show the new state; if it does not, try the next source. 0 turns the check off.",
           "power_switch": "A relay or socket in front of the device. While no source is reachable and it is off, the device shows as off; turning on switches it on first, waits for a source to come up and then sends the command there. It is also the last resort for turning off.",
-          "state_entity": "Shows whether the device is really on, such as a sensor made from its socket's power. It only decides what is shown; commands still go through the sources. While it is unavailable, the state is unknown.",
           "power_on_timeout": "After switching the power switch on, how long the device gets to boot and become reachable before the command is given up (the device then stays on without the requested settings)."
         }
       },
