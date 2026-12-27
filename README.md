@@ -25,6 +25,7 @@ templates:
 | [Failover entity](#failover-entity) | One light, switch or thermostat in front of several ways to reach the same device, tried in order. |
 | [Combined sensor](#combined-sensor) | One value over several sensors (mean, median, min, max, range, sum, latest), leaving out stale and outlying readings. |
 | [Slow PWM fan](#slow-pwm-fan) | A fan with a speed, made from a plain socket: on for the speed's share of each cycle. |
+| [Running sensor](#running-sensor) | Whether an appliance is running, from its power or current, and how long its latest run took. |
 | [Difference sensor](#difference-sensor) | One sensor minus another, such as room minus outdoor temperature. |
 | [Attribute sensor](#attribute-sensor) | One attribute of an entity as a sensor of its own, such as a thermostat's current temperature. |
 
@@ -197,6 +198,39 @@ a fan, a dehumidifier or a pump that should only run part of the time.
 - The `phase`, `next_change`, `on_minutes` and `off_minutes` attributes show what it does.
 
 This replaces the usual template fan + input number + looping script combination.
+
+## Running sensor
+
+A **binary sensor that tells whether an appliance is running**, from a sensor of its power or
+current. It only shows the state; it does not switch anything.
+
+It is running once the reading has been above one limit for a while, and no longer running once
+it has been below a second, lower limit for a while. In between, the state stays as it is. The
+attributes `started`, `finished` and `duration` (in seconds) describe the latest run; it starts
+and ends when the reading crosses the limit, not when the delay is over.
+
+**Without a reading** the last state is kept for a few minutes, then the sensor is unavailable.
+A dropout never ends a run. State and run survive a restart of Home Assistant. If the appliance
+finished during a long outage, the run ends when the reading is back.
+
+| Option | Default | What it does |
+| :--- | :--- | :--- |
+| Power or current sensor | | The sensor to watch. |
+| Running above / Not running below | | The two limits, in the sensor's unit. |
+| Running after | 0 s | How long the reading must stay above its limit. |
+| Not running after | 30 s | How long it must stay below its limit; longer than the longest pause within a run. |
+| Keep the state without a reading for | 5 min | After that the sensor is unavailable. |
+
+Values that worked with real appliances (yours will differ):
+
+| Appliance | Running above | Not running below | Not running after |
+| :--- | :--- | :--- | :--- |
+| TV | 60 W | 30 W | 30 s |
+| Washing machine | 15 W | 5 W | 3 min |
+| Dishwasher | 5 W | 2 W | 30 s |
+| Microwave, socket reporting every 32 s | 500 W | 100 W | 90 s |
+
+For a "finished" message, trigger on a change from `on` to `off`.
 
 ## Difference sensor
 

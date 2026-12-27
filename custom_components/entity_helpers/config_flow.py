@@ -19,7 +19,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 from homeassistant.util.unit_conversion import TemperatureConverter
 
-from . import combined_flow, pwm_flow, sensor_flow
+from . import combined_flow, pwm_flow, running_flow, sensor_flow
 from .capabilities import climate_capabilities, light_capabilities
 from .const import (
     CONF_ATTRIBUTE,
@@ -49,6 +49,7 @@ from .const import (
     HELPER_DIFFERENCE,
     HELPER_FAILOVER,
     HELPER_PWM,
+    HELPER_RUNNING,
     ON_OFF_DOMAINS,
     PLATFORMS,
     POWER_DOMAINS,
@@ -273,6 +274,7 @@ class EntityHelpersConfigFlow(ConfigFlow, domain=DOMAIN):
             HELPER_DIFFERENCE,
             HELPER_ATTRIBUTE,
             HELPER_PWM,
+            HELPER_RUNNING,
         ]
         if legacy_entries(self.hass):
             options.append("import_legacy")
@@ -380,6 +382,32 @@ class EntityHelpersConfigFlow(ConfigFlow, domain=DOMAIN):
             hide=self._options[CONF_HIDE_MEMBERS],
         )
         return self.async_create_entry(title=self._title, data=self._data, options=self._options)
+
+    async def async_step_running(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Create a binary sensor telling whether an appliance is running."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                if not user_input[CONF_NAME].strip():
+                    raise sensor_flow.SensorFlowError(_EMPTY_NAME)  # noqa: TRY301 - same handling as the others
+                data, options = running_flow.running_entry(self.hass, user_input)
+            except sensor_flow.SensorFlowError as ex:
+                errors["base"] = str(ex)
+            else:
+                return self.async_create_entry(
+                    title=user_input[CONF_NAME].strip(),
+                    data={CONF_HELPER: HELPER_RUNNING, **data},
+                    options=options,
+                )
+        return self.async_show_form(
+            step_id="running",
+            data_schema=self.add_suggested_values_to_schema(
+                running_flow.running_schema(with_name=True), user_input or {}
+            ),
+            errors=errors,
+        )
 
     async def async_step_difference(
         self, user_input: dict[str, Any] | None = None
@@ -565,6 +593,8 @@ class EntityHelpersOptionsFlow(OptionsFlow):
         helper = helper_of(self.config_entry)
         if helper == HELPER_PWM:
             return await self.async_step_pwm(user_input)
+        if helper == HELPER_RUNNING:
+            return await self.async_step_running(user_input)
         if helper == HELPER_COMBINED:
             return await self.async_step_combined(user_input)
         if helper == HELPER_DIFFERENCE:
@@ -677,6 +707,32 @@ class EntityHelpersOptionsFlow(OptionsFlow):
             entry, data=self._combined_data, options=self._combined_options
         )
         return self.async_create_entry(data=self._combined_options)
+
+    async def async_step_running(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Change the source, the limits and the delays."""
+        entry = self.config_entry
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                data, options = running_flow.running_entry(self.hass, user_input)
+            except sensor_flow.SensorFlowError as ex:
+                errors["base"] = str(ex)
+            else:
+                # One update, so the entry reloads once.
+                self.hass.config_entries.async_update_entry(
+                    entry, data={CONF_HELPER: HELPER_RUNNING, **data}, options=options
+                )
+                return self.async_create_entry(data=options)
+        current = {CONF_SOURCE: resolve(self.hass, entry.data[CONF_SOURCE]), **entry.options}
+        return self.async_show_form(
+            step_id="running",
+            data_schema=self.add_suggested_values_to_schema(
+                running_flow.running_schema(with_name=False), user_input or current
+            ),
+            errors=errors,
+        )
 
     async def async_step_difference(
         self, user_input: dict[str, Any] | None = None

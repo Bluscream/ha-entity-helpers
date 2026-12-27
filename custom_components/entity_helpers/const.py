@@ -90,3 +90,15 @@ CONF_MAX_DEVIATION: Final = "max_deviation"
 CONF_WEIGHTS: Final = "weights"
 CONF_OFFSETS: Final = "offsets"
 STATISTICS: Final = ("mean", "median", "min", "max", "range", "sum", "last")
+
+HELPER_RUNNING: Final = "running"
+#: Limits in the source's unit; between them the state stays as it is.
+CONF_ON_ABOVE: Final = "on_above"
+CONF_OFF_BELOW: Final = "off_below"
+#: Seconds the reading must stay beyond a limit.
+CONF_ON_DELAY: Final = "on_delay"
+CONF_OFF_DELAY: Final = "off_delay"
+DEFAULT_OFF_DELAY: Final = 30
+#: Minutes the last state is kept without a reading.
+CONF_DROPOUT_MINUTES: Final = "dropout_minutes"
+DEFAULT_DROPOUT_MINUTES: Final = 5

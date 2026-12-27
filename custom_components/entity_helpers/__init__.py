@@ -6,7 +6,8 @@ with the socket it is plugged into, a Wi-Fi bulb can fall back to its
 Bluetooth twin.
 
 A difference sensor shows one sensor minus another; an attribute sensor
-shows one attribute of another entity as a sensor of its own.
+shows one attribute of another entity as a sensor of its own. A running
+sensor tells from an appliance's power whether it is running.
 """
 
 from __future__ import annotations
@@ -34,6 +35,7 @@ from .const import (
     HELPER_COMBINED,
     HELPER_FAILOVER,
     HELPER_PWM,
+    HELPER_RUNNING,
 )
 
 if TYPE_CHECKING:
@@ -49,6 +51,8 @@ def _platform(entry: ConfigEntry) -> str:
         return platform
     if helper == HELPER_PWM:
         return Platform.FAN
+    if helper == HELPER_RUNNING:
+        return Platform.BINARY_SENSOR
     return Platform.SENSOR
 
 
@@ -64,7 +68,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         if (dict(entry.data), dict(entry.options)) != loaded:
             hass.config_entries.async_schedule_reload(entry.entry_id)
             return
-        if _platform(entry) in (Platform.SENSOR, Platform.FAN):
+        if _platform(entry) in (Platform.SENSOR, Platform.FAN, Platform.BINARY_SENSOR):
             hass.config_entries.async_schedule_reload(entry.entry_id)
             return
         _rename_device(hass, entry)
@@ -76,7 +80,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 def _references(entry: ConfigEntry) -> list[str]:
-    """Return the entities a sensor or fan entry is made from."""
+    """Return the entities an entry other than a failover entity is made from."""
     data = entry.data
     singles = [data.get(key) for key in (CONF_MINUEND, CONF_SUBTRAHEND, CONF_SOURCE, CONF_SWITCH)]
     return [*data.get(CONF_MEMBERS, []), *filter(None, singles)]

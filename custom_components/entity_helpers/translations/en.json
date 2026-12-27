@@ -9,7 +9,8 @@
           "difference": "Difference sensor: one sensor minus another",
           "attribute": "Attribute sensor: an attribute of an entity as a sensor",
           "pwm": "Slow PWM fan: a fan whose speed is how long a socket is on per cycle",
-          "import_legacy": "Move the entities made with Entity Failover"
+          "import_legacy": "Move the entities made with Entity Failover",
+          "running": "Running sensor: whether an appliance is running, from its power or current"
         }
       },
       "failover": {
@@ -121,6 +122,26 @@
         "data_description": {
           "power_switch": "A relay or socket in front of the device. While no source is reachable and it is off, the device shows as off; turning on switches it on first, waits for a source to come up and then sends the command there. It is also the last resort for turning off."
         }
+      },
+      "running": {
+        "title": "Create a running sensor",
+        "description": "Tells from an appliance's power or current whether it is running. The attributes show when the latest run started and finished, and its duration in seconds.",
+        "data": {
+          "name": "Name",
+          "source": "Power or current sensor",
+          "on_above": "Running above",
+          "off_below": "Not running below",
+          "on_delay": "Running after",
+          "off_delay": "Not running after",
+          "dropout_minutes": "Keep the state without a reading for"
+        },
+        "data_description": {
+          "on_above": "In the sensor's unit, such as W or A.",
+          "off_below": "In the sensor's unit. Between the two limits the state stays as it is.",
+          "on_delay": "How long the reading must stay above its limit.",
+          "off_delay": "How long the reading must stay below its limit. Longer than the longest pause within a run, so the pause does not count as the end.",
+          "dropout_minutes": "When the sensor stops reporting, the last state is kept this long; after that it is unavailable. A missing reading never ends a run."
+        }
       }
     },
     "error": {
@@ -147,7 +168,8 @@
       "same_member": "Choose each sensor only once.",
       "min_members_too_high": "The minimum cannot be more than the number of sensors.",
       "own_entity": "Choose a switch that is not an Entity Helpers entity.",
-      "min_switch_too_long": "The shortest on or off time must be at most half the cycle."
+      "min_switch_too_long": "The shortest on or off time must be at most half the cycle.",
+      "limits_order": "The limit for not running cannot be above the limit for running."
     },
     "abort": {
       "reconfigure_successful": "The sources were changed.",
@@ -179,7 +201,8 @@
       "same_member": "Choose each sensor only once.",
       "min_members_too_high": "The minimum cannot be more than the number of sensors.",
       "own_entity": "Choose a switch that is not an Entity Helpers entity.",
-      "min_switch_too_long": "The shortest on or off time must be at most half the cycle."
+      "min_switch_too_long": "The shortest on or off time must be at most half the cycle.",
+      "limits_order": "The limit for not running cannot be above the limit for running."
     },
     "step": {
       "pwm": {
@@ -255,6 +278,23 @@
         },
         "data_description": {
           "state_class": "Choose Measurement for values that should get long-term statistics and graphs."
+        }
+      },
+      "running": {
+        "data": {
+          "source": "Power or current sensor",
+          "on_above": "Running above",
+          "off_below": "Not running below",
+          "on_delay": "Running after",
+          "off_delay": "Not running after",
+          "dropout_minutes": "Keep the state without a reading for"
+        },
+        "data_description": {
+          "on_above": "In the sensor's unit, such as W or A.",
+          "off_below": "In the sensor's unit. Between the two limits the state stays as it is.",
+          "on_delay": "How long the reading must stay above its limit.",
+          "off_delay": "How long the reading must stay below its limit. Longer than the longest pause within a run, so the pause does not count as the end.",
+          "dropout_minutes": "When the sensor stops reporting, the last state is kept this long; after that it is unavailable. A missing reading never ends a run."
         }
       }
     }
