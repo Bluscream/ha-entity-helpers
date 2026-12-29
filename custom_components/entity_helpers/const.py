@@ -71,6 +71,11 @@ CONF_SWITCH: Final = "switch"
 CONF_CYCLE_MINUTES: Final = "cycle_minutes"
 #: Shortest on or off phase in minutes; shorter ones are skipped to spare the relay.
 CONF_MIN_SWITCH_MINUTES: Final = "min_switch_minutes"
+#: Longest run and shortest pause between runs in minutes, at any speed; 0 turns both off.
+CONF_LONGEST_RUN_MINUTES: Final = "longest_run_minutes"
+CONF_SHORTEST_PAUSE_MINUTES: Final = "shortest_pause_minutes"
+#: Minutes after which the fan turns itself off for good; 0 turns it off.
+CONF_STOP_AFTER_MINUTES: Final = "stop_after_minutes"
 CONF_HIDE_SWITCH: Final = "hide_switch"
 DEFAULT_CYCLE_MINUTES: Final = 60
 #: Entity types a Slow PWM fan can pulse.

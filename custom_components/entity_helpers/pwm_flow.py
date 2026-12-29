@@ -13,7 +13,10 @@ from homeassistant.helpers import selector
 from .const import (
     CONF_CYCLE_MINUTES,
     CONF_HIDE_SWITCH,
+    CONF_LONGEST_RUN_MINUTES,
     CONF_MIN_SWITCH_MINUTES,
+    CONF_SHORTEST_PAUSE_MINUTES,
+    CONF_STOP_AFTER_MINUTES,
     CONF_SWITCH,
     DEFAULT_CYCLE_MINUTES,
     DOMAIN,
@@ -30,6 +33,8 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 _OWN_ENTITY = "own_entity"
 _MIN_TOO_LONG = "min_switch_too_long"
+_RUN_NEEDS_PAUSE = "run_needs_pause"
+_LIMIT_TOO_SHORT = "limit_too_short"
 
 
 def _minutes(minimum: float, maximum: float) -> selector.NumberSelector:
@@ -54,6 +59,8 @@ def pwm_schema(*, with_name: bool) -> vol.Schema:
     )
     fields[vol.Required(CONF_CYCLE_MINUTES, default=DEFAULT_CYCLE_MINUTES)] = _minutes(1, 100_000)
     fields[vol.Required(CONF_MIN_SWITCH_MINUTES, default=0)] = _minutes(0, 10_000)
+    for key in (CONF_LONGEST_RUN_MINUTES, CONF_SHORTEST_PAUSE_MINUTES, CONF_STOP_AFTER_MINUTES):
+        fields[vol.Required(key, default=0)] = _minutes(0, 100_000)
     fields[vol.Required(CONF_HIDE_SWITCH, default=True)] = selector.BooleanSelector()
     return vol.Schema(fields)
 
@@ -85,11 +92,20 @@ def pwm_entry(
     minimum = float(user_input.get(CONF_MIN_SWITCH_MINUTES, 0))
     if minimum * 2 > cycle:
         raise SensorFlowError(_MIN_TOO_LONG)
+    longest_run = float(user_input.get(CONF_LONGEST_RUN_MINUTES, 0))
+    shortest_pause = float(user_input.get(CONF_SHORTEST_PAUSE_MINUTES, 0))
+    if bool(longest_run) != bool(shortest_pause):
+        raise SensorFlowError(_RUN_NEEDS_PAUSE)
+    if longest_run and min(longest_run, shortest_pause) < max(minimum, 1):
+        raise SensorFlowError(_LIMIT_TOO_SHORT)
     return (
         {CONF_SWITCH: reference(hass, switch)},
         {
             CONF_CYCLE_MINUTES: cycle,
             CONF_MIN_SWITCH_MINUTES: minimum,
+            CONF_LONGEST_RUN_MINUTES: longest_run,
+            CONF_SHORTEST_PAUSE_MINUTES: shortest_pause,
+            CONF_STOP_AFTER_MINUTES: float(user_input.get(CONF_STOP_AFTER_MINUTES, 0)),
             CONF_HIDE_SWITCH: bool(user_input.get(CONF_HIDE_SWITCH, True)),
         },
     )

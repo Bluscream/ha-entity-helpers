@@ -37,12 +37,18 @@
           "switch": "Switch",
           "cycle_minutes": "Cycle length",
           "min_switch_minutes": "Shortest on or off time",
+          "longest_run_minutes": "Longest run",
+          "shortest_pause_minutes": "Shortest pause",
+          "stop_after_minutes": "Stop after",
           "hide_switch": "Hide the switch"
         },
         "data_description": {
           "switch": "The socket, switch, light or input boolean that is pulsed.",
           "cycle_minutes": "One on phase plus one off phase.",
           "min_switch_minutes": "An on or off phase shorter than this is skipped, to spare the relay: at low speeds the switch then stays off, at high speeds on. 0 turns this off.",
+          "longest_run_minutes": "The switch is never on longer than this at a time, at any speed, for a device that must cool down. Needs a shortest pause. 0 turns this off.",
+          "shortest_pause_minutes": "The least time off between two runs, even at 100 %. Turning the fan off and on again does not skip it.",
+          "stop_after_minutes": "The fan turns itself off for good this long after it was turned on, instead of starting the next cycle. Changing the speed does not extend it. 0 turns this off.",
           "hide_switch": "Hide the switch from dashboards that list entities automatically, so only the fan shows. It is shown again when this is turned off or the fan is deleted."
         }
       },
@@ -169,6 +175,8 @@
       "min_members_too_high": "The minimum cannot be more than the number of sensors.",
       "own_entity": "Choose a switch that is not an Entity Helpers entity.",
       "min_switch_too_long": "The shortest on or off time must be at most half the cycle.",
+      "run_needs_pause": "Longest run and shortest pause only work together: set both or neither.",
+      "limit_too_short": "The longest run and the shortest pause must each be at least 1 minute and at least the shortest on or off time.",
       "limits_order": "The limit for not running cannot be above the limit for running.",
       "limit_zero": "The limit for not running must be more than 0.",
       "not_power": "Choose a sensor of power or current."
@@ -204,6 +212,8 @@
       "min_members_too_high": "The minimum cannot be more than the number of sensors.",
       "own_entity": "Choose a switch that is not an Entity Helpers entity.",
       "min_switch_too_long": "The shortest on or off time must be at most half the cycle.",
+      "run_needs_pause": "Longest run and shortest pause only work together: set both or neither.",
+      "limit_too_short": "The longest run and the shortest pause must each be at least 1 minute and at least the shortest on or off time.",
       "limits_order": "The limit for not running cannot be above the limit for running.",
       "limit_zero": "The limit for not running must be more than 0.",
       "not_power": "Choose a sensor of power or current."
@@ -214,11 +224,17 @@
           "switch": "Switch",
           "cycle_minutes": "Cycle length",
           "min_switch_minutes": "Shortest on or off time",
+          "longest_run_minutes": "Longest run",
+          "shortest_pause_minutes": "Shortest pause",
+          "stop_after_minutes": "Stop after",
           "hide_switch": "Hide the switch"
         },
         "data_description": {
           "cycle_minutes": "One on phase plus one off phase. A change takes effect in the running cycle.",
           "min_switch_minutes": "An on or off phase shorter than this is skipped, to spare the relay. 0 turns this off.",
+          "longest_run_minutes": "The switch is never on longer than this at a time, at any speed, for a device that must cool down. Needs a shortest pause. 0 turns this off.",
+          "shortest_pause_minutes": "The least time off between two runs, even at 100 %. Turning the fan off and on again does not skip it.",
+          "stop_after_minutes": "The fan turns itself off for good this long after it was turned on, instead of starting the next cycle. Changing the speed does not extend it. 0 turns this off.",
           "hide_switch": "Hide the switch from dashboards that list entities automatically, so only the fan shows."
         }
       },

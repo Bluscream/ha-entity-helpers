@@ -186,16 +186,26 @@ a fan, a dehumidifier or a pump that should only run part of the time.
 - **100 %** keeps the switch on, **off** (or 0 %) keeps it off; turning on again resumes the
   last speed.
 - **Speed changes** take effect in the running cycle: a higher speed lengthens the current on
-  phase rather than starting over.
+  phase rather than starting over. Coming from 100 %, a new cycle starts.
 - **Restarts.** The phase and when it started are restored, so the cycle continues where it
   was; after a long downtime a fresh cycle starts.
 - **Shortest on or off time.** Phases shorter than this are skipped to spare the relay: at
   very low speeds the switch stays off, at very high speeds on.
-- **Unreachable switch.** When the switch comes back from being unavailable, it is put into the
-  current phase.
+- **Longest run and shortest pause.** For a device that must cool down, e.g. 10 minutes on and
+  5 off: they hold at any speed, even at 100 %. Where a run would be too long, the whole cycle
+  gets shorter, so 50 % still means half the time. Turning the fan off and on doesn't skip the
+  pause. Off by default.
+- **Stop after.** The fan turns itself off for good this long after it was turned on, instead
+  of starting the next cycle. Off by default.
+- **Switched directly.** The fan stands for the device: switching the socket itself off or on,
+  by its button or by an automation, turns the fan off or on too, about 10 seconds later.
+- **Unreliable switch.** A command the switch doesn't follow is repeated. When it comes back
+  from being unavailable, it is put into the current phase, or switched off if the fan was
+  turned off meanwhile.
 - **Hide the switch** so only the fan shows (on by default). It is shown again when the option
   is turned off or the fan is deleted.
-- The `phase`, `next_change`, `on_minutes` and `off_minutes` attributes show what it does.
+- The `phase`, `next_change`, `on_minutes`, `off_minutes` and `stop_at` attributes show what it
+  does.
 
 This replaces the usual template fan + input number + looping script combination.
 
